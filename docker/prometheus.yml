@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000"]
+
+  # Worker-side metrics are not scraped here yet: in-process counters in a
+  # Celery worker never reach api:8000. Phase 9 step 9.2 chooses multiprocess
+  # mode or a push gateway; this target is added when it does.
