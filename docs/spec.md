@@ -137,6 +137,7 @@ report into its own case **(proposed)**.
   and the approved resolution. Never another reporter's data, an unapproved draft or an officer's
   email.
 - Every change to a case or document records who did it and when.
+- A user can sign out on all devices at once. Too many requests in a minute are refused.
 - Sign-in is with Google only and needs a verified email. Admins, department heads and the
   commissioner also need an authenticator app code.
 - Staff (every role except citizen) are signed out when the browser closes or after 30 minutes

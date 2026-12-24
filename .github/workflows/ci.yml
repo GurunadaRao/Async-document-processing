@@ -3,14 +3,36 @@ on: [push, pull_request]
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: vmax
+          POSTGRES_PASSWORD: vmax # throwaway CI database
+          POSTGRES_DB: vmax_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vmax" --health-interval 2s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://vmax:vmax@localhost:5433/vmax_test
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --frozen
+      - run: uv sync --locked
+      - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy app
       - run: uv run pytest
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: End to end against the Auth emulator
+        working-directory: .
+        run: >-
+          npx --yes firebase-tools@15.30.2 emulators:exec --only auth --project demo-vmax
+          "cd backend && uv run pytest tests/e2e"
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }

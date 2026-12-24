@@ -8,3 +8,10 @@ __pycache__/
 .mypy_cache/
 node_modules/
 .next/
+*serviceAccount*.json
+*service-account*.json
+*-firebase-adminsdk-*.json
+
+# Firebase emulator
+.firebase/
+*-debug.log

@@ -1,31 +1,48 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
-from app.auth import require_user
-from app.config import get_settings
-from app.policy import User
+from app.api.auth import CurrentUser, get_authenticator
+from app.api.schemas import AuthConfig, Departments, Health, Me
+from app.config import Settings
+from app.domain.departments import DEPARTMENTS
+from app.services.authentication import Authenticator
 
 router = APIRouter()
 
 
 @router.get("/healthz")
-async def healthz() -> dict[str, str]:
-    return {"status": "ok"}
+async def healthz() -> Health:
+    return Health(status="ok")
 
 
 @router.get("/v1/auth/config")
-async def auth_config() -> dict[str, str]:
+async def auth_config(request: Request) -> AuthConfig:
     """Public values the browser needs to start Firebase."""
-    cfg = get_settings()
-    return {
-        "apiKey": cfg.firebase_web_api_key,
-        "authDomain": cfg.firebase_auth_domain,
-        "projectId": cfg.firebase_project_id,
-        "appId": cfg.firebase_app_id,
-    }
+    cfg: Settings = request.app.state.settings
+    return AuthConfig(
+        apiKey=cfg.firebase_web_api_key,
+        authDomain=cfg.firebase_auth_domain,
+        projectId=cfg.firebase_project_id,
+        appId=cfg.firebase_app_id,
+        messagingSenderId=cfg.firebase_messaging_sender_id,
+        vapidKey=cfg.firebase_vapid_key,
+    )
 
 
 @router.get("/v1/auth/me")
-async def me(user: Annotated[User, Depends(require_user)]) -> User:
-    return user
+async def me(user: CurrentUser) -> Me:
+    return Me(uid=user.uid, email=user.email, role=user.role, department=user.department)
+
+
+@router.post("/v1/auth/logout", status_code=204)
+async def logout(
+    user: CurrentUser, authenticator: Annotated[Authenticator, Depends(get_authenticator)]
+) -> None:
+    """Sign out on every device: all tokens issued before now stop working."""
+    await authenticator.sign_out_everywhere(user)
+
+
+@router.get("/v1/departments")
+async def departments(_: CurrentUser) -> Departments:
+    return Departments(items=list(DEPARTMENTS))

@@ -15,13 +15,14 @@ All routes are under `/v1`, except `GET /healthz`. The browser calls them throug
 |:--|:--|:--|
 | 400 | `bad_request` | malformed body or cursor |
 | 401 | `unauthorized` | missing, invalid, expired or revoked token |
-| 403 | `email_unverified`, `second_factor_required`, `sign_in_too_old`, `forbidden` | known caller, not allowed |
+| 403 | `provider_not_allowed`, `email_unverified`, `second_factor_required`, `sign_in_too_old`, `forbidden` | known caller, not allowed |
 | 404 | `not_found` | absent, or the caller may not view it |
 | 409 | `invalid_state`, `duplicate_document`, `stale_draft` | wrong or changed state, file already present or already being replaced, draft cites a retired document |
 | 413 | `file_too_large` | over 10 MB |
 | 415 | `unsupported_type` | signature is not PDF or DOCX |
 | 422 | `validation_failed` | field rules; adds `"fields": {"name": "reason"}` |
 | 429 | `rate_limited` | with `Retry-After` |
+| 500 | `internal` | unexpected fault; no detail |
 | 503 | `unavailable` | a dependency is down or not configured |
 
 ## Session
@@ -30,6 +31,7 @@ All routes are under `/v1`, except `GET /healthz`. The browser calls them throug
 |:--|:--|
 | `GET /auth/config` | `{apiKey, authDomain, projectId, appId, messagingSenderId, vapidKey}` |
 | `GET /auth/me` | `{uid, email, role, department}` |
+| `POST /auth/logout` | `204`; signs the caller out on every device |
 | `GET /departments` | `{"items": ["Water", "Roads", "Sanitation", "Electricity", "Other"]}`; the form adds "Not sure", sent as `Unassigned` |
 
 ## Cases
@@ -138,5 +140,5 @@ Document: `{id, filename, status, attempts, error, size_bytes, replaces_id, crea
 
 ## Current code
 
-Built today: `/healthz`, `/v1/auth/config`, `/v1/auth/me`. They return FastAPI's `{"detail": …}`
-errors; milestone 2 moves them to the shape above.
+Built today: `/healthz` and the Session routes above. `API_DOCS_ENABLED=true` serves `/docs` on the
+API port for local work.

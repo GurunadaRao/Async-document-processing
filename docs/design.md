@@ -144,6 +144,19 @@ dependency injection container.
 ## 6. Identity and access
 
 - The API verifies the Firebase ID token with a revocation check and requires a verified email.
+- That ID token is the caller's JWT (RS256, signed by Google). The API issues no token of its own
+  and holds no signing key. It arrives as a bearer header, never a cookie, so there is no CSRF
+  surface.
+- Checks, in order: size limit; signature, issuer, audience and expiry (10 s clock allowance);
+  revocation and disabled account; per-user rate limit (`AUTH_RATE_LIMIT_PER_MINUTE`, default 120);
+  sign-in provider is Google; verified email; second factor where the role needs it.
+- The rate limit counts verified users only and lives in memory (one API process). Invalid tokens
+  are not counted.
+- `POST /v1/auth/logout` revokes the caller's sessions on every device.
+- Every response is `no-store` with security headers and a server-made `X-Request-ID`; an
+  unexpected error returns no detail. API docs are off unless `API_DOCS_ENABLED=true`.
+- `services/authentication.py` holds the use case behind a `TokenVerifier` protocol, the rules are
+  in `domain/session.py`, and `main.create_app` wires the Firebase adapter in.
 - 401 is only for a bad, expired or revoked token. Server faults (credentials, network) are 503.
 - The Auth emulator is allowed only when `AUTH_EMULATOR_ENABLED=true` and the project id starts
   with `demo-`. Otherwise the API refuses to start if `FIREBASE_AUTH_EMULATOR_HOST` is set.
@@ -220,6 +233,8 @@ successful run.
 | TOTP for `admin`, `dept_head`, `commissioner` (owner) | these accounts see or change the most |
 | `admin` is separate from case roles | uploading rules and handling cases are different jobs |
 | Junior officers are limited to their department | same rule for all non-commissioner officers |
+| Firebase ID token as the only JWT | a second token would add a signing secret and a second revocation path |
 | Revocation check on every authenticated request | one rule, at the cost of a Firebase lookup |
 | Browser reaches the API through a rewrite | one origin, no CORS |
 | Ports and adapters with a pure domain layer | testable without Firebase or a provider |
+| `VMAX_DATABASE_URL`, local port 5433 | an old `.env` names a remote server in `DATABASE_URL`; port 5432 was in use |

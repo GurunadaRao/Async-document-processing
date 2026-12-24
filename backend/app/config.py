@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,13 +14,25 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # Not DATABASE_URL: an old `.env` may point that at a remote server.
+    vmax_database_url: str = "postgresql+asyncpg://vmax:vmax@localhost:5433/vmax"
+
     firebase_project_id: str = ""
     firebase_credentials_path: str = ""
+    google_application_credentials: str = ""
     firebase_web_api_key: str = ""
     firebase_auth_domain: str = ""
     firebase_app_id: str = ""
+    firebase_messaging_sender_id: str = ""
+    firebase_vapid_key: str = ""
     firebase_auth_emulator_host: str = ""
-    google_application_credentials: str = ""
+    auth_emulator_enabled: bool = False
+
+    auth_rate_limit_per_minute: int = Field(default=120, ge=1)  # per signed-in user
+    api_docs_enabled: bool = False
+
+    gemini_api_key: str = ""
+    ai_enabled: bool = True
 
 
 @lru_cache

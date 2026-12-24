@@ -1,3 +1,4 @@
+name: vmax-fresh # keeps clear of containers and volumes from the old project
 services:
   postgres:
     image: pgvector/pgvector:pg17
@@ -5,7 +6,13 @@ services:
       POSTGRES_USER: vmax
       POSTGRES_PASSWORD: vmax # local development only
       POSTGRES_DB: vmax
-    ports: ["127.0.0.1:5432:5432"]
-    volumes: ["pgdata:/var/lib/postgresql/data"]
+    ports: ["127.0.0.1:5433:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "vmax"]
+      interval: 2s
+      retries: 30
 volumes:
   pgdata:

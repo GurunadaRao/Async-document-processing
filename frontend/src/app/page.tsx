@@ -21,12 +21,20 @@ export default function Home() {
         stop = onIdTokenChanged(loaded, async (user) => {
           setError("");
           if (!user) return setMe(null);
-          const res = await fetch("/v1/auth/me", {
-            headers: { Authorization: `Bearer ${await user.getIdToken()}` },
-          });
-          if (res.ok) return setMe(await res.json());
-          setMe(null);
-          setError(`Sign-in was refused by the API (${res.status}).`);
+          try {
+            const res = await fetch("/v1/auth/me", {
+              headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+            });
+            const body = await res.json();
+            // A newer sign-in or sign-out may have happened while waiting.
+            if (loaded.currentUser?.uid !== user.uid) return;
+            if (res.ok) return setMe(body);
+            setMe(null);
+            setError(body.error?.message ?? `Sign-in was refused (${res.status}).`);
+          } catch {
+            setMe(null);
+            setError("The API is not reachable.");
+          }
         });
       })
       .catch((e: Error) => setError(e.message));
