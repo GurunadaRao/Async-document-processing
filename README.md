@@ -43,4 +43,5 @@ cd ../frontend && npm run lint && npm run build
 
 ## Documents
 
-[Specification](docs/spec.md) (what), [design](docs/design.md) (how), [plan](docs/plan.md) (order).
+[Specification](docs/spec.md) (what), [architecture](docs/design.md) (how),
+[database](docs/database.md), [API](docs/api.md), [plan](docs/plan.md) (order).

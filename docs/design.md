@@ -1,23 +1,147 @@
 # Design
 
-How it is built. Behaviour is in [spec.md](spec.md). Parts not yet built are planned.
+Architecture: how it is built. Behaviour is in [spec.md](spec.md). Parts not yet built are planned.
+Data: [database.md](database.md). Routes: [api.md](api.md).
 
-## 1. Stack
+## 1. Stack and structure
 
 Next.js frontend; FastAPI backend; Firebase Auth; PostgreSQL with pgvector (milestone 2);
 SQLAlchemy async, asyncpg and Alembic. One API process, one ingestion worker, one scheduled
-command. No message broker, search engine, graph store or object store.
+command. Firebase Cloud Messaging for push. Google Gemini (free tier) for AI. No message broker,
+search engine, graph store or object store. The worker ingests documents and sends pushes.
 
-```
-backend/app/      main, config, firebase, auth, policy, set_role, api/
-backend/tests/
-frontend/src/     app/ (pages), lib/
+```mermaid
+flowchart LR
+    B[Browser] --> N[Next.js]
+    N -->|/v1 rewrite| A[FastAPI]
+    A --> F[Firebase Auth]
+    A --> P[(PostgreSQL + pgvector)]
+    W[Ingestion worker] --> P
+    E[Escalation command] --> P
+    W --> M[Gemini]
+    A --> M
+    W --> C[FCM]
+    C --> B
 ```
 
 The browser calls `/v1/*` on the Next.js server, which rewrites to `API_URL` (default
 `http://127.0.0.1:8000`). Treat `API_URL` as a build-time setting.
 
-## 2. Identity and access
+### Layers
+
+Dependencies point inward. Milestone 2 moves the current modules into this shape.
+
+```
+backend/app/
+  api/        routes, request and response models, error mapping
+  services/   one module per use case; owns the transaction
+  domain/     pure rules: policy, lifecycle, deadlines, types; no I/O, no framework
+  adapters/   repositories (SQL), firebase, parser, embedder, llm
+  main.py     builds the adapters and hands them to the services
+  worker.py, escalate.py, set_role.py    other entry points using the same services
+backend/tests/
+frontend/src/
+  app/        pages
+  lib/        API client, auth session
+  components/ shared UI
+```
+
+| Layer | May import | Never |
+|:--|:--|:--|
+| `api` | services, domain | SQL, provider SDKs |
+| `services` | domain, adapter interfaces | FastAPI types |
+| `domain` | standard library | anything else |
+| `adapters` | domain, libraries | api, services |
+
+## 2. Core flows
+
+Submit:
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as API route
+    participant S as SubmitCase service
+    participant D as PostgreSQL
+    B->>A: POST /v1/cases + token + Idempotency-Key
+    A->>A: verify token, validate body
+    A->>S: submit(user, report)
+    S->>D: BEGIN, lock reporter
+    S->>D: same key seen? count last hour
+    S->>D: insert case, report, event
+    S->>D: COMMIT
+    S-->>B: 201 citizen view
+```
+
+Every action: verify token, load the case, `policy.can`, conditional update, write the event,
+commit. A refused view is 404, a refused action 403, a lost race 409.
+
+Ingestion:
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued: upload
+    queued --> processing: worker claims
+    processing --> ready: chunks saved in the same transaction
+    processing --> queued: attempt failed
+    processing --> failed: third attempt
+    failed --> queued: admin retries
+    queued --> retired
+    ready --> retired: admin or replacement
+    failed --> retired
+    processing --> retired
+```
+
+Notifications: the change and its `notifications` rows commit together; the worker then sends
+them through FCM, retrying up to 3 times and deleting tokens FCM rejects. A user with no device,
+or at least one successful send, counts as pushed. Pushing and ingestion run as separate tasks, so
+a large document cannot delay a push. The browser needs a
+service worker, permission and HTTPS (localhost excepted); iPhones receive push only for a site
+added to the Home Screen.
+
+Retrieval: embed the question, search `ready` chunks, return passages with their source. With an
+LLM (7a) the passages also ground a draft, which an officer must approve.
+
+## 3. Design principles
+
+| Principle | What it means here |
+|:--|:--|
+| Single responsibility | a route translates HTTP; a service runs one use case; a repository holds SQL |
+| Open for extension | a new parser or embedding provider is a new adapter; services do not change |
+| Substitutable | every adapter, fake ones included, passes the same contract tests |
+| Small interfaces | `Embedder.embed(texts)`, `Parser.parse(bytes)`; no catch-all "AI client" |
+| Depend on abstractions | services declare `typing.Protocol` interfaces; `main.py` supplies them |
+
+Also: keep it small; add an interface only where there is a real second implementation (a test
+fake counts) or an outside system; validate at the edges; fail closed; make retries safe.
+
+## 4. Patterns
+
+| Pattern | Where | Why |
+|:--|:--|:--|
+| Ports and adapters | Firebase, embedder, parser, LLM, clock | test without the outside world |
+| Repository | cases, documents | SQL in one place |
+| Service per use case, one transaction | `services/` | clear boundary for commit and event |
+| Policy object | `domain/policy.py` | one answer to "may they?" |
+| State machine as conditional updates | lifecycle, ingestion | no lost updates, no locks held by users |
+| Idempotency key | submit | a double click makes one case |
+| Queue in the database (`SKIP LOCKED`, lease) | worker | no broker |
+| Audit events | `case_events` | who did what |
+| Separate response models | citizen, staff | private fields cannot leak by omission |
+
+Not used, on purpose: microservices, event sourcing, CQRS, a generic repository base class, a
+dependency injection container.
+
+## 5. Practices
+
+- Types checked (mypy, TypeScript); ruff and ESLint in CI.
+- Tests: domain rules with no I/O; services with fake adapters; repositories and migrations against
+  real PostgreSQL; a few end-to-end runs per milestone.
+- Structured logs with a request id; never tokens, descriptions or emails.
+- Time comes from an injected clock, so deadlines and escalation are testable.
+- Settings are validated at startup.
+
+## 6. Identity and access
 
 - The API verifies the Firebase ID token with a revocation check and requires a verified email.
 - 401 is only for a bad, expired or revoked token. Server faults (credentials, network) are 503.
@@ -27,41 +151,21 @@ The browser calls `/v1/*` on the Next.js server, which rewrites to `API_URL` (de
 - Roles and department are custom claims, set by `python -m app.set_role`. No admin HTTP token.
 - `policy.py` is the only place roles are compared. It lists the allowed roles for every action,
   ends in a deny, and provides `case_scope(user)` for list queries.
-- Admin routes also require the TOTP second factor and a sign-in less than 1 hour old for writes.
+- Every request by an `admin`, `dept_head` or `commissioner` requires the TOTP second factor.
+  Admin writes also require a sign-in less than 1 hour old.
   The expected claim is `firebase.sign_in_second_factor == "totp"`; confirm it on a real token.
-- `set_role admin` refuses an account with no enrolled TOTP factor, so users enrol first. A lost
+- `set_role` refuses those three roles for an account with no enrolled TOTP factor, so users enrol first. A lost
   device is reset by a server command.
+- For staff the browser uses session persistence and signs out after 30 idle minutes. This is a
+  browser control; the API does not enforce it.
+- `set_role` writes a `role_changed` event (actor `cli:<server user>`; detail: target uid, role,
+  department) and the `staff` row, then sets the claim and revokes tokens, then commits. If the
+  event cannot be written the role is not changed. A failed commit after the claim is fixed by
+  running the command again, which is safe.
 - A case the user may not view returns 404. An action refused on a case they may view returns 403.
   A wrong status returns 409.
 
-## 3. Data
-
-| Table | Main columns |
-|:--|:--|
-| `cases` | id, tracking_id (unique), type, department, priority, status, ward, deadline, escalation_level, resolution, created_at |
-| `case_reports` | id, case_id, reporter_uid, description, latitude, longitude, photo, rating, comment, created_at |
-| `case_events` | id, case_id or document_id, actor_uid, action, detail, created_at (append only) |
-| `documents` | id, filename, sha256, size, content, status, attempts, lease_expires_at, error, replaces_id, uploaded_by |
-| `chunks` | id, document_id, position, page, text, embedding, embedding_model |
-
-Cases have no title. Officer lists show the first 80 characters of the first report's description;
-a citizen's list shows their own.
-
-Every status change is a conditional update (`... WHERE id = :id AND status = :expected`) that
-writes its event in the same transaction.
-
-## 4. API
-
-| Route | Who |
-|:--|:--|
-| `POST /v1/cases`, `GET /v1/cases`, `GET /v1/cases/{id}` | signed in; lists use `case_scope` |
-| `POST /v1/cases/{id}/start`, `/resolve`, `/approve`, `/priority`, `/reassign`, `/rating` | per `policy.py` |
-| `GET /v1/cases/{id}/passages` | officer assistant |
-| `POST`, `GET /v1/admin/documents`, `GET /v1/admin/documents/{id}` (text preview), `POST /v1/admin/documents/{id}/retire`, `/retry` | admin |
-
-Citizens and officers get different response models.
-
-## 5. Ingestion and retrieval
+## 7. Ingestion and retrieval
 
 - States: `queued`, `processing`, `ready`, `failed`, `retired`.
 - The worker claims a row with `FOR UPDATE SKIP LOCKED`, increments `attempts` and takes a
@@ -70,35 +174,52 @@ Citizens and officers get different response models.
   `processing` with the same attempt number. So a stale worker or a retired document changes nothing.
 - `sha256` is unique among documents that are not failed or retired.
 - Files are checked by signature, not name, and limited in pages and decompressed size. Parsing
-  (`pypdf`, `python-docx`) runs in a subprocess with time and memory limits and no secrets or
-  network. No extracted text means `failed`.
+  (`pypdf`, `python-docx`) runs in a subprocess with a time limit, a memory limit where the OS
+  supports it (the Linux container), and no secrets or network. No extracted text means `failed`.
 - Chunks: about 800 tokens with 100 overlap. Search: exact vector search over `ready` documents,
   top 5. Add keyword or approximate indexes only if test questions show a need.
 - An upload may name `replaces_id`, which must be a `ready` document (otherwise 409). The old
   document stays live until the new one is `ready`, and is retired in that same transaction.
 - The preview returns chunk text in order with page numbers.
+- A failed attempt waits 5 minutes per attempt made. A provider 429 does not use an attempt and
+  waits 15 minutes. The lease is renewed between embedding batches.
+- Retrying a failed file that was uploaded again is 409 `duplicate_document`.
 - Tests use a fake embedder.
 
-## 6. AI safety
+## 8. AI provider and safety
+
+Gemini with `GEMINI_API_KEY`: `gemini-embedding-2` at 768 dimensions for passages and queries, and
+`gemini-3.8-flash` for drafts, both behind adapters. This embedding model takes the task as a text
+prefix (`task: search result | query: …`, `title: … | text: …`). `AI_ENABLED=false` switches both
+off. Free-tier input may be used by Google and read by reviewers, so only public documents and
+made-up complaints are used with it. Phone numbers and emails are removed from any case text
+before it is sent. Request limits are shown in Google AI Studio; a 429 is
+retried later and never blocks a case.
 
 Document and complaint text is data, never instructions. The model gets no tools. Its output is
 validated against fixed values, and set a spending limit with the provider before enabling it.
 
-## 7. Scheduling
+## 9. Scheduling
 
-`python -m app.escalate` runs every 5 minutes from the host's scheduler. It updates a case only
+`python -m app.escalate` runs every 5 minutes from the host's scheduler (by hand on a laptop). It updates a case only
 from the previous level, so repeated or overlapping runs are harmless, and records its last
 successful run.
 
-## 8. Decisions
+## 10. Decisions
 
 | Decision | Reason |
 |:--|:--|
 | One municipality, no tenant id | smaller first version |
-| PostgreSQL only, including uploaded files | fewer services; move files out if size demands it |
+| PostgreSQL only (confirmed by the owner), including uploaded files | fewer services; move files out if size demands it |
 | Ingestion state lives on the document row | no broker or job table |
 | Roles assigned by a server command | no admin token to leak |
+| Gemini free tier for embeddings and drafts (owner: free cloud AI) | no cost; see section 8 for the data rule |
+| Website plus FCM push, no email or SMS (owner) | free, and the database stays the record |
+| Dispute once within 7 days; "Not sure" goes to the commissioner (owner) | officers cannot close a case unchallenged; no misfiled cases by guesswork |
+| Google-only sign-in, citizens included (owner) | one provider to run; people without a Google account cannot file |
+| TOTP for `admin`, `dept_head`, `commissioner` (owner) | these accounts see or change the most |
 | `admin` is separate from case roles | uploading rules and handling cases are different jobs |
 | Junior officers are limited to their department | same rule for all non-commissioner officers |
 | Revocation check on every authenticated request | one rule, at the cost of a Firebase lookup |
 | Browser reaches the API through a rewrite | one origin, no CORS |
+| Ports and adapters with a pure domain layer | testable without Firebase or a provider |

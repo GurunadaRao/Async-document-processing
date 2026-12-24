@@ -1,0 +1,142 @@
+# API contracts
+
+All routes are under `/v1`, except `GET /healthz`. The browser calls them through Next.js.
+
+## Conventions
+
+- JSON with `snake_case`; times are ISO 8601 UTC; ids are UUIDs.
+- `Authorization: Bearer <Firebase ID token>` on every route except `/healthz` and `/v1/auth/config`.
+- Errors: `{"error": {"code": "...", "message": "..."}}`. Messages never include internal detail.
+- Lists: `?limit=20&cursor=...` (limit 1 to 100), returning `{"items": [], "next_cursor": null}`.
+  The cursor is opaque.
+- Unknown request fields are rejected.
+
+| Status | Code | When |
+|:--|:--|:--|
+| 400 | `bad_request` | malformed body or cursor |
+| 401 | `unauthorized` | missing, invalid, expired or revoked token |
+| 403 | `email_unverified`, `second_factor_required`, `sign_in_too_old`, `forbidden` | known caller, not allowed |
+| 404 | `not_found` | absent, or the caller may not view it |
+| 409 | `invalid_state`, `duplicate_document`, `stale_draft` | wrong or changed state, file already present or already being replaced, draft cites a retired document |
+| 413 | `file_too_large` | over 10 MB |
+| 415 | `unsupported_type` | signature is not PDF or DOCX |
+| 422 | `validation_failed` | field rules; adds `"fields": {"name": "reason"}` |
+| 429 | `rate_limited` | with `Retry-After` |
+| 503 | `unavailable` | a dependency is down or not configured |
+
+## Session
+
+| Route | Response |
+|:--|:--|
+| `GET /auth/config` | `{apiKey, authDomain, projectId, appId, messagingSenderId, vapidKey}` |
+| `GET /auth/me` | `{uid, email, role, department}` |
+| `GET /departments` | `{"items": ["Water", "Roads", "Sanitation", "Electricity", "Other"]}`; the form adds "Not sure", sent as `Unassigned` |
+
+## Cases
+
+`POST /cases`, with header `Idempotency-Key: <uuid>`:
+
+```json
+{
+  "type": "problem",
+  "department": "Water",
+  "ward": "Ward 4",
+  "description": "Burst pipe on the main road",
+  "latitude": 12.9716,
+  "longitude": 77.5946
+}
+```
+
+`201` with a case (citizen view) and `"merged": false`. A repeat of the same key returns `200` with
+the same case. Coordinates are optional but come together.
+
+`GET /cases?status=open` and `GET /cases/{id}`. The shape depends on the caller's view.
+
+Citizen view, for callers seeing a case as a reporter:
+
+```json
+{
+  "id": "…",
+  "tracking_id": "CMP-20261224-A1B2C3",
+  "type": "problem",
+  "department": "Water",
+  "status": "open",
+  "ward": "Ward 4",
+  "created_at": "…",
+  "resolution": null,
+  "my_reports": [{"description": "…", "latitude": 12.9716, "longitude": 77.5946, "created_at": "…"}],
+  "my_rating": null,
+  "can_dispute": false
+}
+```
+
+Staff view adds `priority`, `deadline_at`, `overdue`, `escalation_level`, `report_count`,
+`reports` (description, coordinates, time; no reporter identity), `draft_answer`,
+`draft_citations`, `events` and `allowed_actions`.
+
+Staff also get `dispute` (`{reason, created_at}` or `null`).
+
+List items carry `id, tracking_id, type, department, status, ward, created_at, resolution, excerpt`;
+staff items in their scope add `priority, deadline_at, overdue, escalation_level, report_count`.
+A staff member's own case outside their department uses the citizen item. Lists omit `my_rating`,
+`can_dispute` and `allowed_actions`.
+
+An event is `{action, actor, detail, created_at}`. `actor` is `officer`, `reporter` or `system`;
+uids are never returned. Actions: `submitted, started, resolved, approved, priority_changed,
+reassigned, disputed, rated, escalated, merged, split`. `detail` holds only `level`, `from` and
+`to`, never free text.
+
+`allowed_actions` uses the route names: `start, resolve, approve, priority, reassign, split,
+dispute, rating`.
+
+The UI shows buttons from `allowed_actions`; the server still checks each call.
+
+### Actions
+
+Each returns the updated case in the staff view, except dispute.
+
+| Route | Body | From | Milestone |
+|:--|:--|:--|:--|
+| `POST /cases/{id}/start` | none | `open` | 4 |
+| `POST /cases/{id}/resolve` | `{"resolution": "…"}` | `open`, `in_progress` | 4 |
+| `POST /cases/{id}/approve` | `{"answer": "…"}` | `pending_approval` | 4 |
+| `POST /cases/{id}/priority` | `{"priority": "high"}` | unresolved problem | 4 |
+| `POST /cases/{id}/reassign` | `{"department": "Roads"}`, not `Unassigned` | unresolved | 4 |
+| `POST /cases/{id}/dispute` | `{"reason": "…"}`, reporters only, citizen view returned | `resolved` problem, 7 days, once | 4 |
+| `GET /cases/{id}/passages` | none; officer assistant roles only | any | A4 |
+| `POST /cases/{id}/reports/{report_id}/split` | none | unresolved | 7b |
+
+`POST /cases/{id}/rating` with `{"rating": 5, "comment": "…"}` returns `201` with the rating. An
+unresolved case or a second rating is `409`.
+
+Passages: `{"items": [{"document_id", "filename", "page", "text"}]}`.
+
+## Notifications
+
+| Route | Request | Response |
+|:--|:--|:--|
+| `GET /notifications` | cursor | `{items: [{id, kind, case_id, tracking_id, created_at, read_at}], next_cursor}` |
+| `POST /notifications/{id}/read` | | `204` |
+| `POST /devices` | `{"token": "…"}` | `204` |
+| `DELETE /devices` | `{"token": "…"}` | `204`; called at sign-out |
+
+Users reach only their own notifications and devices. A push contains `{case_id, tracking_id, kind}`.
+
+## Admin documents
+
+All need the `admin` role and a second factor; writes need a sign-in under 1 hour old.
+
+| Route | Request | Response |
+|:--|:--|:--|
+| `POST /admin/documents` | multipart: `file`, optional `replaces_id` | `202` document |
+| `GET /admin/documents` | cursor | list of documents |
+| `GET /admin/documents/{id}` | | document plus `passages: [{position, page, text}]` |
+| `POST /admin/documents/{id}/retire` | | document |
+| `POST /admin/documents/{id}/retry` | only `failed` | document |
+
+Document: `{id, filename, status, attempts, error, size_bytes, replaces_id, created_at}`.
+
+## Current code
+
+Built today: `/healthz`, `/v1/auth/config`, `/v1/auth/me`. They return FastAPI's `{"detail": …}`
+errors; milestone 2 moves them to the shape above.
