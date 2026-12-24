@@ -56,6 +56,39 @@ class SubmitRequest(BaseModel):
         return self
 
 
+Answer = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=4000),
+    AfterValidator(_storable),
+]
+
+
+class ResolveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    resolution: Answer
+
+
+class ApproveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answer: Answer
+
+
+class RatingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rating: int = Field(ge=1, le=5, strict=True)
+    comment: (
+        Annotated[
+            str,
+            StringConstraints(strip_whitespace=True, max_length=1000),
+            AfterValidator(_storable),
+        ]
+        | None
+    ) = None
+
+
 class OwnReport(BaseModel):
     description: str
     latitude: float | None
@@ -91,7 +124,7 @@ class CitizenCase(BaseModel):
     created_at: datetime
     resolution: str | None
     my_reports: list[OwnReport]
-    my_rating: Rating | None = None  # ratings arrive with milestone 4a
+    my_rating: Rating | None
     can_dispute: bool = False  # disputes arrive with milestone 4
 
 
@@ -118,7 +151,7 @@ class StaffCase(BaseModel):
     draft_citations: Any
     events: list[CaseEvent]
     dispute: Dispute | None = None  # milestone 4
-    allowed_actions: list[str] = []  # filled when the action routes exist, milestone 4a
+    allowed_actions: list[str]
 
 
 class CitizenItem(BaseModel):

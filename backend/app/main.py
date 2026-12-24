@@ -14,6 +14,7 @@ from app.api import cases, errors, middleware
 from app.api.routes import router
 from app.config import Settings, get_settings
 from app.domain.rate_limit import RateLimiter
+from app.services.act_on_case import ActOnCase
 from app.services.authentication import Authenticator, TokenVerifier
 from app.services.read_cases import ReadCases
 from app.services.submit_case import SubmitCase
@@ -54,6 +55,7 @@ def create_app(
     store = SqlCaseStore(engine)
     app.state.submit_case = SubmitCase(store, clock)
     app.state.read_cases = ReadCases(store, clock)
+    app.state.act_on_case = ActOnCase(store, clock)
     errors.install(app)
     middleware.install(app, docs_enabled=docs)
     app.include_router(router)

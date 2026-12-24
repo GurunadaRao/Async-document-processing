@@ -39,10 +39,13 @@ type StaffFields = {
 
 export type ListItem = Summary & { excerpt: string } & Partial<StaffFields>;
 
-export type CitizenCase = Summary & { my_reports: Report[] };
+export type Rating = { rating: number; comment: string | null };
+
+export type CitizenCase = Summary & { my_reports: Report[]; my_rating: Rating | null };
 
 export type StaffCase = Summary &
   StaffFields & {
     reports: Report[];
     events: { action: string; actor: string; created_at: string }[];
+    allowed_actions: string[];
   };

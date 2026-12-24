@@ -5,10 +5,20 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from app.domain.cases import Case, Event, ListedCase, Position, Report, Status, is_overdue
+from app.domain.cases import (
+    Case,
+    Event,
+    ListedCase,
+    Position,
+    Rating,
+    Report,
+    Status,
+    is_overdue,
+)
 from app.domain.errors import CaseNotFound
+from app.domain.lifecycle import allowed_actions
 from app.domain.policy import User, View, case_scope, view_as
-from app.services.ports import CaseStore
+from app.services.ports import CaseRepository, CaseStore
 
 
 @dataclass(frozen=True)
@@ -19,12 +29,42 @@ class CaseDetail:
     events: list[Event]  # staff view only
     overdue: bool
     reporter_uids: frozenset[str]
+    my_rating: Rating | None
+    allowed_actions: list[str]
 
 
 @dataclass(frozen=True)
 class Page:
     items: list[ListedCase]
     next: Position | None
+
+
+async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: datetime) -> CaseDetail:
+    """What this user may see of the case. CaseNotFound if nothing."""
+    case = await repo.get_case(case_id)
+    if case is None:
+        raise CaseNotFound
+    reports = await repo.reports(case_id)
+    reporters = frozenset(r.reporter_uid for r in reports)
+    view = view_as(user, case.department, reporters)
+    if view is None:
+        raise CaseNotFound
+    events: list[Event] = []
+    if view is View.STAFF:
+        events = await repo.events(case_id)
+    else:
+        reports = [r for r in reports if r.reporter_uid == user.uid]
+    rating = await repo.rating(case_id, user.uid) if user.uid in reporters else None
+    return CaseDetail(
+        view,
+        case,
+        reports,
+        events,
+        overdue=is_overdue(case, now),
+        reporter_uids=reporters,
+        my_rating=rating,
+        allowed_actions=allowed_actions(user, case, reporters, rated=rating is not None),
+    )
 
 
 class ReadCases:
@@ -34,22 +74,7 @@ class ReadCases:
 
     async def get(self, user: User, case_id: UUID) -> CaseDetail:
         async with self._store.transaction() as repo:
-            case = await repo.get_case(case_id)
-            if case is None:
-                raise CaseNotFound
-            reports = await repo.reports(case_id)
-            reporters = frozenset(r.reporter_uid for r in reports)
-            view = view_as(user, case.department, reporters)
-            if view is None:
-                raise CaseNotFound
-            events: list[Event] = []
-            if view is View.STAFF:
-                events = await repo.events(case_id)
-            else:
-                reports = [r for r in reports if r.reporter_uid == user.uid]
-        return CaseDetail(
-            view, case, reports, events, is_overdue(case, self._clock()), reporter_uids=reporters
-        )
+            return await load_detail(repo, user, case_id, self._clock())
 
     async def list(
         self, user: User, *, status: Status | None, after: Position | None, limit: int

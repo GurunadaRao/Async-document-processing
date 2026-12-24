@@ -75,3 +75,10 @@ class BadCursor(DomainError):
 class DatabaseUnavailable(DomainError):
     code = "unavailable"
     message = "the service is unavailable"
+
+
+class InvalidState(DomainError):
+    """The case is not in a status that allows this, perhaps because someone got there first."""
+
+    code = "invalid_state"
+    message = "the case is not in a state that allows this"

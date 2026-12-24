@@ -5,7 +5,16 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from app.domain.cases import Case, Event, ListedCase, NewReport, Position, Report, Status
+from app.domain.cases import (
+    Case,
+    Event,
+    ListedCase,
+    NewReport,
+    Position,
+    Rating,
+    Report,
+    Status,
+)
 from app.domain.policy import Scope
 
 
@@ -30,6 +39,26 @@ class CaseRepository(Protocol):
     async def add_report(
         self, case_id: UUID, uid: str, key: UUID, report: NewReport, now: datetime
     ) -> None: ...
+    async def change_status(
+        self,
+        case_id: UUID,
+        *,
+        from_statuses: tuple[Status, ...],
+        to: Status,
+        department: str,
+        resolution: str | None,
+        now: datetime,
+    ) -> bool:
+        """False if the case no longer has one of these statuses and this department."""
+        ...
+
+    async def rating(self, case_id: UUID, uid: str) -> Rating | None: ...
+    async def add_rating(
+        self, case_id: UUID, uid: str, rating: int, comment: str | None, now: datetime
+    ) -> Rating | None:
+        """None unless the case is resolved, the user reported it and has not rated it."""
+        ...
+
     async def add_event(
         self, case_id: UUID, actor_uid: str, action: str, now: datetime
     ) -> None: ...

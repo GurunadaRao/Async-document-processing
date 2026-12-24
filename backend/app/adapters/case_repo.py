@@ -20,6 +20,7 @@ from app.domain.cases import (
     NewReport,
     Position,
     Priority,
+    Rating,
     Report,
     Status,
 )
@@ -160,6 +161,59 @@ class SqlCaseRepository:
                 "now": now,
             },
         )
+
+    async def change_status(
+        self,
+        case_id: UUID,
+        *,
+        from_statuses: tuple[Status, ...],
+        to: Status,
+        department: str,
+        resolution: str | None,
+        now: datetime,
+    ) -> bool:
+        # The WHERE clause is rechecked after a concurrent update commits, so one caller wins.
+        found = await self._all(
+            "UPDATE cases SET status = :to, updated_at = :now, "
+            "resolution = CAST(:resolution AS text), "
+            "resolved_at = CASE WHEN CAST(:to AS text) = 'resolved' "
+            "THEN CAST(:now AS timestamptz) END "
+            "WHERE id = :id AND status = ANY(:from_statuses) AND department = :department "
+            "RETURNING id",
+            {
+                "id": case_id,
+                "to": to.value,
+                "from_statuses": [s.value for s in from_statuses],
+                "department": department,
+                "resolution": resolution,
+                "now": now,
+            },
+        )
+        return bool(found)
+
+    async def rating(self, case_id: UUID, uid: str) -> Rating | None:
+        found = await self._all(
+            "SELECT rating, comment, created_at FROM case_ratings "
+            "WHERE case_id = :id AND reporter_uid = :uid",
+            {"id": case_id, "uid": uid},
+        )
+        return Rating(**found[0]) if found else None
+
+    async def add_rating(
+        self, case_id: UUID, uid: str, rating: int, comment: str | None, now: datetime
+    ) -> Rating | None:
+        # FOR SHARE makes a rating wait for a dispute in progress, then recheck the status.
+        found = await self._all(
+            "INSERT INTO case_ratings (case_id, reporter_uid, rating, comment, created_at) "
+            "SELECT c.id, :uid, CAST(:rating AS smallint), CAST(:comment AS text), "
+            "CAST(:now AS timestamptz) FROM cases c "
+            "WHERE c.id = :id AND c.status = 'resolved' AND EXISTS ("
+            "SELECT 1 FROM case_reports WHERE case_id = c.id AND reporter_uid = :uid) "
+            "FOR SHARE OF c ON CONFLICT (case_id, reporter_uid) DO NOTHING "
+            "RETURNING rating, comment, created_at",
+            {"id": case_id, "uid": uid, "rating": rating, "comment": comment, "now": now},
+        )
+        return Rating(**found[0]) if found else None
 
     async def add_event(self, case_id: UUID, actor_uid: str, action: str, now: datetime) -> None:
         await self._conn.execute(

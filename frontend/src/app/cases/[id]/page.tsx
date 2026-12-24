@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
 import { departmentLabel, STATUS_LABEL, when, type CitizenCase, type Report, type StaffCase } from "@/lib/cases";
 import { useSession } from "@/lib/session";
@@ -13,11 +13,28 @@ export default function CasePage() {
   const [found, setFound] = useState<CitizenCase | StaffCase | null>(null);
   const [error, setError] = useState("");
 
+  const [version, setVersion] = useState(0);
+  const [refused, setRefused] = useState("");
+
   useEffect(() => {
     api<CitizenCase | StaffCase>(auth, `/v1/cases/${encodeURIComponent(id)}`)
       .then(setFound)
       .catch((e: Error) => setError(e.message));
-  }, [auth, id]);
+  }, [auth, id, version]);
+
+  // Reload after every attempt: a refusal usually means someone else changed the case.
+  async function act(action: string, body?: object) {
+    setRefused("");
+    try {
+      await api(auth, `/v1/cases/${encodeURIComponent(id)}/${action}`, {
+        method: "POST",
+        body: body && JSON.stringify(body),
+      });
+    } catch (e) {
+      setRefused((e as Error).message);
+    }
+    setVersion((n) => n + 1);
+  }
 
   return (
     <main>
@@ -26,8 +43,90 @@ export default function CasePage() {
       </p>
       {error && <p role="alert">{error}</p>}
       {!found && !error && <p>Loading…</p>}
+      {refused && <p role="alert">{refused}</p>}
       {found && <Details found={found} />}
+      {found && <Actions key={found.status} found={found} act={act} />}
     </main>
+  );
+}
+
+type Act = (action: string, body?: object) => Promise<void>;
+
+/** Shows what the server allows; it checks each call again. */
+function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
+  const [busy, setBusy] = useState(false);
+  const allowed =
+    "allowed_actions" in found
+      ? found.allowed_actions
+      : found.status === "resolved" && !found.my_rating
+        ? ["rating"]
+        : [];
+
+  async function run(action: string, body?: object) {
+    setBusy(true);
+    await act(action, body);
+    setBusy(false);
+  }
+
+  function send(action: string) {
+    return (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const form = Object.fromEntries(new FormData(event.currentTarget));
+      run(action, action === "rating" ? { ...form, rating: Number(form.rating) } : form);
+    };
+  }
+
+  return (
+    <>
+      {allowed.includes("start") && (
+        <p>
+          <button disabled={busy} onClick={() => run("start")}>
+            Start work
+          </button>
+        </p>
+      )}
+      {allowed.includes("resolve") && (
+        <form onSubmit={send("resolve")}>
+          <label>
+            Resolution note (the reporter sees this)
+            <textarea name="resolution" required maxLength={4000} rows={4} />
+          </label>
+          <button disabled={busy}>Resolve</button>
+        </form>
+      )}
+      {allowed.includes("approve") && (
+        <form onSubmit={send("approve")}>
+          <label>
+            Answer (the reporter sees this)
+            <textarea name="answer" required maxLength={4000} rows={4} />
+          </label>
+          <button disabled={busy}>Send answer</button>
+        </form>
+      )}
+      {allowed.includes("rating") && (
+        <form onSubmit={send("rating")}>
+          <h2>Rate the outcome</h2>
+          <label>
+            Rating
+            <select name="rating" required defaultValue="">
+              <option value="" disabled>
+                Choose 1 to 5
+              </option>
+              {[5, 4, 3, 2, 1].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Comment (optional)
+            <textarea name="comment" maxLength={1000} rows={3} />
+          </label>
+          <button disabled={busy}>Send rating</button>
+        </form>
+      )}
+    </>
   );
 }
 
@@ -51,6 +150,12 @@ function Details({ found }: { found: CitizenCase | StaffCase }) {
           <h2>Resolution</h2>
           <p className="text">{found.resolution}</p>
         </>
+      )}
+      {"my_rating" in found && found.my_rating && (
+        <p className="text">
+          Your rating: {found.my_rating.rating} of 5
+          {found.my_rating.comment && ` · ${found.my_rating.comment}`}
+        </p>
       )}
       <h2>{staff ? "Reports" : "Your report"}</h2>
       {("reports" in found ? found.reports : found.my_reports).map((report: Report, index) => (

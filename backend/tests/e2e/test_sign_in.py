@@ -254,3 +254,23 @@ def test_a_report_is_listed_for_its_reporter_only(api: Api) -> None:
     assert [c["id"] for c in api.call(mine, path="/v1/cases")[1]["items"]] == [case]
     assert api.call(other, path="/v1/cases")[1]["items"] == []
     assert api.call(other, path=f"/v1/cases/{case}")[0] == 404
+
+
+def test_an_officer_resolves_and_the_reporter_rates(api: Api) -> None:
+    citizen = google_sign_in(new_email())["idToken"]
+    email = new_email()
+    google_sign_in(email)
+    assert set_role(email, "dept_officer", "--department", "Water").returncode == 0
+    next_second()
+    officer = google_sign_in(email)["idToken"]
+
+    def post(token: str, path: str, body: dict | None = None, **extra: str) -> httpx.Response:
+        headers = {"Authorization": f"Bearer {token}", **extra}
+        return api.client.post(f"/v1/cases{path}", json=body, headers=headers)
+
+    report = {"type": "problem", "department": "Water", "ward": "Ward 4", "description": "Leak"}
+    case = post(citizen, "", report, **{"Idempotency-Key": str(uuid.uuid4())}).json()["id"]
+    assert post(officer, f"/{case}/start").json()["status"] == "in_progress"
+    done = post(officer, f"/{case}/resolve", {"resolution": "Fixed"})
+    assert done.json()["status"] == "resolved"
+    assert post(citizen, f"/{case}/rating", {"rating": 5}).status_code == 201

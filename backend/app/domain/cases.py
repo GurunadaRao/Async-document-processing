@@ -83,6 +83,13 @@ class Report:
 
 
 @dataclass(frozen=True)
+class Rating:
+    rating: int
+    comment: str | None
+    created_at: datetime
+
+
+@dataclass(frozen=True)
 class Event:
     actor_uid: str
     action: str

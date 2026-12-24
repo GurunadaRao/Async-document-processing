@@ -9,18 +9,24 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from app.api import cursor
 from app.api.auth import CurrentUser, require
 from app.api.case_schemas import (
+    ApproveRequest,
     CaseEvent,
     CaseList,
     CitizenCase,
     CitizenItem,
     OwnReport,
+    Rating,
+    RatingRequest,
+    ResolveRequest,
     StaffCase,
     StaffItem,
     SubmitRequest,
     SubmittedCase,
 )
+from app.domain import lifecycle
 from app.domain.cases import Case, Event, ListedCase, NewReport, Report, Status
 from app.domain.policy import Action, User, View
+from app.services.act_on_case import ActOnCase
 from app.services.read_cases import CaseDetail, ReadCases
 from app.services.submit_case import SubmitCase
 
@@ -36,6 +42,14 @@ def get_submit_case(request: Request) -> SubmitCase:
 def get_read_cases(request: Request) -> ReadCases:
     service: ReadCases = request.app.state.read_cases
     return service
+
+
+def get_act_on_case(request: Request) -> ActOnCase:
+    service: ActOnCase = request.app.state.act_on_case
+    return service
+
+
+Actions = Annotated[ActOnCase, Depends(get_act_on_case)]
 
 
 def _own(report: Report) -> OwnReport:
@@ -75,7 +89,10 @@ def _detail(found: CaseDetail) -> CitizenCase | StaffCase:
     case = found.case
     reports = [_own(r) for r in found.reports]
     if found.view is View.CITIZEN:
-        return CitizenCase.model_validate(_common(case) | {"my_reports": reports})
+        rating = Rating(**asdict(found.my_rating)) if found.my_rating else None
+        return CitizenCase.model_validate(
+            _common(case) | {"my_reports": reports, "my_rating": rating}
+        )
     return StaffCase.model_validate(
         _common(case)
         | {
@@ -88,6 +105,7 @@ def _detail(found: CaseDetail) -> CitizenCase | StaffCase:
             "draft_answer": case.draft_answer,
             "draft_citations": case.draft_citations,
             "events": [_event(e) for e in found.events],
+            "allowed_actions": found.allowed_actions,
         }
     )
 
@@ -110,7 +128,10 @@ async def submit(
     if not result.created:
         response.status_code = 200
     reports = [_own(r) for r in result.own_reports]
-    return SubmittedCase.model_validate(_common(result.case) | {"my_reports": reports})
+    # A repeated key can return a case that has since been rated; open the case to see that.
+    return SubmittedCase.model_validate(
+        _common(result.case) | {"my_reports": reports, "my_rating": None}
+    )
 
 
 @router.get("")
@@ -136,3 +157,27 @@ async def get_case(
     read_cases: Annotated[ReadCases, Depends(get_read_cases)],
 ) -> StaffCase | CitizenCase:
     return _detail(await read_cases.get(user, case_id))
+
+
+@router.post("/{case_id}/start")
+async def start(case_id: UUID, user: CurrentUser, act: Actions) -> StaffCase | CitizenCase:
+    return _detail(await act.transition(user, case_id, lifecycle.START))
+
+
+@router.post("/{case_id}/resolve")
+async def resolve(
+    case_id: UUID, body: ResolveRequest, user: CurrentUser, act: Actions
+) -> StaffCase | CitizenCase:
+    return _detail(await act.transition(user, case_id, lifecycle.RESOLVE, body.resolution))
+
+
+@router.post("/{case_id}/approve")
+async def approve(
+    case_id: UUID, body: ApproveRequest, user: CurrentUser, act: Actions
+) -> StaffCase | CitizenCase:
+    return _detail(await act.transition(user, case_id, lifecycle.APPROVE, body.answer))
+
+
+@router.post("/{case_id}/rating", status_code=201)
+async def rate(case_id: UUID, body: RatingRequest, user: CurrentUser, act: Actions) -> Rating:
+    return Rating(**asdict(await act.rate(user, case_id, body.rating, body.comment or None)))

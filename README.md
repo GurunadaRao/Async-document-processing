@@ -3,7 +3,7 @@
 Citizen grievance redressal for one municipality: citizens report, officers resolve against a
 deadline, admins maintain a pool of official documents.
 
-**Today:** Google sign-in, access rules, the role command, and submitting, listing and viewing cases.
+**Today:** Google sign-in, access rules, the role command, and submitting, viewing, starting, resolving, answering and rating cases.
 
 ## Setup
 
