@@ -20,6 +20,7 @@ async def healthz() -> Health:
 async def auth_config(request: Request) -> AuthConfig:
     """Public values the browser needs to start Firebase."""
     cfg: Settings = request.app.state.settings
+    emulator = cfg.firebase_auth_emulator_host if cfg.auth_emulator_enabled else ""
     return AuthConfig(
         apiKey=cfg.firebase_web_api_key,
         authDomain=cfg.firebase_auth_domain,
@@ -27,6 +28,7 @@ async def auth_config(request: Request) -> AuthConfig:
         appId=cfg.firebase_app_id,
         messagingSenderId=cfg.firebase_messaging_sender_id,
         vapidKey=cfg.firebase_vapid_key,
+        authEmulatorUrl=f"http://{emulator}" if emulator else None,
     )
 
 

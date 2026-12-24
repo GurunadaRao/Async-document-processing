@@ -242,3 +242,15 @@ def test_server_log_holds_no_token_or_email(api: Api) -> None:
     log = api.log.read_text()
     assert "/v1/auth/me" in log
     assert token not in log and email not in log and "garbage-token" not in log
+
+
+def test_a_report_is_listed_for_its_reporter_only(api: Api) -> None:
+    mine, other = (google_sign_in(new_email())["idToken"] for _ in range(2))
+    report = {"type": "problem", "department": "Water", "ward": "Ward 4", "description": "Leak"}
+    headers = {"Authorization": f"Bearer {mine}", "Idempotency-Key": str(uuid.uuid4())}
+    created = api.client.post("/v1/cases", json=report, headers=headers)
+    assert created.status_code == 201
+    case = created.json()["id"]
+    assert [c["id"] for c in api.call(mine, path="/v1/cases")[1]["items"]] == [case]
+    assert api.call(other, path="/v1/cases")[1]["items"] == []
+    assert api.call(other, path=f"/v1/cases/{case}")[0] == 404

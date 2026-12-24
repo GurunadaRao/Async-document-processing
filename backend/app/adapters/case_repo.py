@@ -1,0 +1,242 @@
+"""SQL for cases. The conditions match `docs/db/queries.sql`."""
+
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+from dataclasses import asdict
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import RowMapping, text
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from app.domain.cases import (
+    EXCERPT_CHARS,
+    Case,
+    CaseType,
+    Event,
+    ListedCase,
+    NewReport,
+    Position,
+    Priority,
+    Report,
+    Status,
+)
+from app.domain.errors import DatabaseUnavailable
+from app.domain.policy import Scope, ScopeKind
+
+_AFTER = """
+  AND (CAST(:status AS text) IS NULL OR c.status = :status)
+  AND (CAST(:after_at AS timestamptz) IS NULL
+       OR (c.created_at, c.id) < (CAST(:after_at AS timestamptz), CAST(:after_id AS uuid)))
+ORDER BY c.created_at DESC, c.id DESC
+LIMIT :limit
+"""
+
+_LIST_OWN = f"""
+SELECT c.id, c.tracking_id, c.type, c.department, c.status, c.ward, c.created_at,
+       CASE WHEN c.status = 'resolved' THEN c.resolution END AS resolution,
+       left(r.description, :excerpt) AS excerpt
+FROM cases c
+JOIN LATERAL (
+    SELECT description FROM case_reports
+    WHERE case_id = c.id AND reporter_uid = :uid
+    ORDER BY created_at LIMIT 1
+) r ON true
+WHERE true {_AFTER}
+"""
+
+# Rows with in_scope false are the caller's own reports outside their department:
+# staff-only columns are NULL and the excerpt is their own text.
+_LIST_STAFF = f"""
+SELECT c.id, c.tracking_id, c.type, c.department, c.status, c.ward, c.created_at,
+       s.in_scope,
+       CASE WHEN c.status = 'resolved' THEN c.resolution END AS resolution,
+       CASE WHEN s.in_scope THEN c.priority END AS priority,
+       CASE WHEN s.in_scope THEN c.deadline_at END AS deadline_at,
+       CASE WHEN s.in_scope THEN c.escalation_level END AS escalation_level,
+       CASE WHEN s.in_scope THEN c.status <> 'resolved' AND c.deadline_at < :now END AS overdue,
+       CASE WHEN s.in_scope THEN n.report_count END AS report_count,
+       left(CASE WHEN s.in_scope THEN n.first_description ELSE o.description END, :excerpt)
+           AS excerpt
+FROM cases c
+CROSS JOIN LATERAL (
+    SELECT CAST(:everything AS boolean)
+        OR coalesce(c.department = CAST(:department AS text), false) AS in_scope
+) s
+JOIN LATERAL (
+    SELECT count(*) AS report_count,
+           (array_agg(description ORDER BY created_at))[1] AS first_description
+    FROM case_reports WHERE case_id = c.id
+) n ON true
+LEFT JOIN LATERAL (
+    SELECT description FROM case_reports
+    WHERE case_id = c.id AND reporter_uid = :uid ORDER BY created_at LIMIT 1
+) o ON true
+WHERE (s.in_scope OR o.description IS NOT NULL) {_AFTER}
+"""
+
+
+def _listed(row: RowMapping) -> ListedCase:
+    values: dict[str, Any] = dict(row)
+    values["type"] = CaseType(values["type"])
+    values["status"] = Status(values["status"])
+    if values.get("priority"):
+        values["priority"] = Priority(values["priority"])
+    return ListedCase(**values)
+
+
+class SqlCaseRepository:
+    def __init__(self, conn: AsyncConnection) -> None:
+        self._conn = conn
+
+    async def _all(self, sql: str, params: Mapping[str, object]) -> list[RowMapping]:
+        return list((await self._conn.execute(text(sql), dict(params))).mappings())
+
+    async def lock_reporter(self, uid: str) -> None:
+        await self._conn.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:uid, 0))"), {"uid": uid}
+        )
+
+    async def case_for_key(self, uid: str, key: UUID) -> UUID | None:
+        found = await self._all(
+            "SELECT case_id FROM case_reports WHERE reporter_uid = :uid AND idempotency_key = :key",
+            {"uid": uid, "key": key},
+        )
+        return found[0]["case_id"] if found else None
+
+    async def report_times_since(self, uid: str, since: datetime) -> list[datetime]:
+        found = await self._all(
+            "SELECT created_at FROM case_reports "
+            "WHERE reporter_uid = :uid AND created_at > :since ORDER BY created_at",
+            {"uid": uid, "since": since},
+        )
+        return [row["created_at"] for row in found]
+
+    async def create_case(
+        self,
+        report: NewReport,
+        *,
+        tracking_id: str,
+        status: Status,
+        deadline_at: datetime,
+        now: datetime,
+    ) -> UUID | None:
+        found = await self._all(
+            "INSERT INTO cases (tracking_id, type, department, status, ward, deadline_at, "
+            "clock_started_at, created_at, updated_at) "
+            "VALUES (:tracking_id, :type, :department, :status, :ward, :deadline_at, "
+            ":now, :now, :now) ON CONFLICT (tracking_id) DO NOTHING RETURNING id",
+            {
+                "tracking_id": tracking_id,
+                "type": report.type,
+                "department": report.department,
+                "status": status,
+                "ward": report.ward,
+                "deadline_at": deadline_at,
+                "now": now,
+            },
+        )
+        return found[0]["id"] if found else None
+
+    async def add_report(
+        self, case_id: UUID, uid: str, key: UUID, report: NewReport, now: datetime
+    ) -> None:
+        fields = asdict(report)
+        await self._conn.execute(
+            text(
+                "INSERT INTO case_reports (case_id, reporter_uid, idempotency_key, description, "
+                "latitude, longitude, created_at) VALUES (:case_id, :uid, :key, :description, "
+                ":latitude, :longitude, :now)"
+            ),
+            {
+                "case_id": case_id,
+                "uid": uid,
+                "key": key,
+                "description": fields["description"],
+                "latitude": fields["latitude"],
+                "longitude": fields["longitude"],
+                "now": now,
+            },
+        )
+
+    async def add_event(self, case_id: UUID, actor_uid: str, action: str, now: datetime) -> None:
+        await self._conn.execute(
+            text(
+                "INSERT INTO case_events (case_id, actor_uid, action, created_at) "
+                "VALUES (:case_id, :actor, :action, :now)"
+            ),
+            {"case_id": case_id, "actor": actor_uid, "action": action, "now": now},
+        )
+
+    async def get_case(self, case_id: UUID) -> Case | None:
+        found = await self._all(
+            "SELECT id, tracking_id, type, department, priority, status, ward, deadline_at, "
+            "escalation_level, draft_answer, draft_citations, resolution, created_at "
+            "FROM cases WHERE id = :id",
+            {"id": case_id},
+        )
+        if not found:
+            return None
+        values: dict[str, Any] = dict(found[0])
+        values["type"] = CaseType(values["type"])
+        values["priority"] = Priority(values["priority"])
+        values["status"] = Status(values["status"])
+        return Case(**values)
+
+    async def reports(self, case_id: UUID) -> list[Report]:
+        found = await self._all(
+            "SELECT reporter_uid, description, latitude, longitude, created_at "
+            "FROM case_reports WHERE case_id = :id ORDER BY created_at",
+            {"id": case_id},
+        )
+        return [Report(**row) for row in found]
+
+    async def events(self, case_id: UUID) -> list[Event]:
+        found = await self._all(
+            "SELECT actor_uid, action, detail, created_at "
+            "FROM case_events WHERE case_id = :id ORDER BY id",
+            {"id": case_id},
+        )
+        return [Event(**row) for row in found]
+
+    async def list_cases(
+        self,
+        uid: str,
+        scope: Scope,
+        *,
+        status: Status | None,
+        after: Position | None,
+        limit: int,
+        now: datetime,
+    ) -> list[ListedCase]:
+        params: dict[str, object] = {
+            "uid": uid,
+            "status": status,
+            "after_at": after.created_at if after else None,
+            "after_id": after.id if after else None,
+            "limit": limit,
+            "excerpt": EXCERPT_CHARS,
+        }
+        if scope.kind is ScopeKind.OWN:
+            return [_listed(row) for row in await self._all(_LIST_OWN, params)]
+        params |= {
+            "everything": scope.kind is ScopeKind.ALL,
+            "department": scope.department,
+            "now": now,
+        }
+        return [_listed(row) for row in await self._all(_LIST_STAFF, params)]
+
+
+class SqlCaseStore:
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[SqlCaseRepository]:
+        try:
+            async with self._engine.begin() as conn:
+                yield SqlCaseRepository(conn)
+        except (OSError, InterfaceError, OperationalError) as exc:
+            raise DatabaseUnavailable from exc

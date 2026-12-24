@@ -16,6 +16,7 @@ class AuthConfig(BaseModel):
     appId: str
     messagingSenderId: str
     vapidKey: str
+    authEmulatorUrl: str | None = None  # local development against the Auth emulator only
 
 
 class Me(BaseModel):

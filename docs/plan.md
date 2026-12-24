@@ -10,8 +10,8 @@ The demo target is one laptop on `localhost`. Public hosting is optional.
 |:--|:--|:--|:--|:--|
 | 1 | Skeleton, Google sign-in, access policy | backend checks and frontend build pass | | done; real sign-in not yet tried |
 | 0 | Prove the outside services (below) | each check has worked once, or its fallback is chosen | the owner's Firebase and Gemini access | waiting on keys; run `app.check_setup` |
-| 2 | Foundations (below) | listed below | 1 | built; uncommitted |
-| 3 | Submit, list and view cases | a citizen sees only their own; a "Not sure" case is visible only to its reporter and the commissioner; an officer sees their department and their own reports; hidden fields absent; 11th report in an hour refused | 2 | |
+| 2 | Foundations (below) | listed below | 1 | done |
+| 3 | Submit, list and view cases | a citizen sees only their own; a "Not sure" case is visible only to its reporter and the commissioner; an officer sees their department and their own reports; hidden fields absent; 11th report in an hour refused | 2 | done; walkthrough on the Auth emulator |
 | 4a | Start, resolve, answer by hand, rate | these transitions tested. **First demo** | 3 | |
 | A1 | `admin` role, authenticator enrolment and sign-in, second-factor guard for `admin`, `dept_head`, `commissioner` | on a test-only route: admin without a code 403, with a code 200, non-admin 403, write with a sign-in over 1 hour old 403; head and commissioner without a code 403 | 2, Identity Platform | backend guard built and tested; enrolment screen and a real TOTP token to do |
 | 4 | Change priority, reassign, dispute, idle sign-out | every transition in spec section 4 has a test, including dispute limits and a rating sent during a dispute | 4a, A1 | |

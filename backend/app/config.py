@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     )
 
     # Not DATABASE_URL: an old `.env` may point that at a remote server.
-    vmax_database_url: str = "postgresql+asyncpg://vmax:vmax@localhost:5433/vmax"
+    vmax_database_url: str = "postgresql+asyncpg://vmax:vmax@127.0.0.1:5433/vmax"
 
     firebase_project_id: str = ""
     firebase_credentials_path: str = ""

@@ -1,0 +1,122 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { api, ApiError } from "@/lib/api";
+import { departmentLabel, type CitizenCase } from "@/lib/cases";
+import { useSession } from "@/lib/session";
+
+export default function NewCase() {
+  const { auth } = useSession();
+  const router = useRouter();
+  const [departments, setDepartments] = useState<string[]>([]);
+  const [place, setPlace] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [fields, setFields] = useState<Record<string, string>>({});
+  // Sending the same key again cannot make a second case. An edit makes a new one.
+  const key = useRef("");
+
+  useEffect(() => {
+    api<{ items: string[] }>(auth, "/v1/departments")
+      .then((body) => setDepartments([...body.items, "Unassigned"]))
+      .catch((e: Error) => setError(e.message));
+  }, [auth]);
+
+  function locate() {
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        key.current = "";
+        setPlace({ latitude: coords.latitude, longitude: coords.longitude });
+      },
+      () => setError("Your location is not available."),
+    );
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = Object.fromEntries(new FormData(event.currentTarget));
+    key.current ||= crypto.randomUUID();
+    setBusy(true);
+    setError("");
+    setFields({});
+    try {
+      const created = await api<CitizenCase>(auth, "/v1/cases", {
+        method: "POST",
+        headers: { "Idempotency-Key": key.current },
+        body: JSON.stringify({ ...form, ...place }),
+      });
+      router.push(`/cases/${created.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+      if (e instanceof ApiError) setFields(e.fields);
+      setBusy(false);
+    }
+  }
+
+  const problem = (name: string) => fields[name] && <small role="alert">{fields[name]}</small>;
+
+  return (
+    <main>
+      <p>
+        <Link href="/">← Cases</Link>
+      </p>
+      <h1>New case</h1>
+      <form onSubmit={submit} onChange={() => (key.current = "")}>
+        <label>
+          Type
+          <select name="type">
+            <option value="problem">Problem</option>
+            <option value="question">Question</option>
+          </select>
+        </label>
+        <label>
+          Department
+          <select name="department" required defaultValue="">
+            <option value="" disabled>
+              Choose one
+            </option>
+            {departments.map((name) => (
+              <option key={name} value={name}>
+                {departmentLabel(name)}
+              </option>
+            ))}
+          </select>
+          {problem("department")}
+        </label>
+        <label>
+          Ward
+          <input name="ward" required maxLength={64} />
+          {problem("ward")}
+        </label>
+        <label>
+          Description
+          <textarea name="description" required minLength={3} maxLength={4000} rows={6} />
+          {problem("description")}
+        </label>
+        <p>
+          <button type="button" onClick={locate}>
+            Add my location
+          </button>{" "}
+          {place && (
+            <>
+              {place.latitude.toFixed(5)}, {place.longitude.toFixed(5)}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  key.current = "";
+                  setPlace(null);
+                }}
+              >
+                Remove
+              </button>
+            </>
+          )}
+        </p>
+        {error && <p role="alert">{error}</p>}
+        <button disabled={busy}>Submit</button>
+      </form>
+    </main>
+  );
+}

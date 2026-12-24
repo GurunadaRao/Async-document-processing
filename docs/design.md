@@ -159,7 +159,7 @@ dependency injection container.
   in `domain/session.py`, and `main.create_app` wires the Firebase adapter in.
 - 401 is only for a bad, expired or revoked token. Server faults (credentials, network) are 503.
 - The Auth emulator is allowed only when `AUTH_EMULATOR_ENABLED=true` and the project id starts
-  with `demo-`. Otherwise the API refuses to start if `FIREBASE_AUTH_EMULATOR_HOST` is set.
+  with `demo-`. `/v1/auth/config` then gives the browser the emulator address. Otherwise the API refuses to start if `FIREBASE_AUTH_EMULATOR_HOST` is set.
   Emulator tokens are unsigned.
 - Roles and department are custom claims, set by `python -m app.set_role`. No admin HTTP token.
 - `policy.py` is the only place roles are compared. It lists the allowed roles for every action,
@@ -237,4 +237,6 @@ successful run.
 | Revocation check on every authenticated request | one rule, at the cost of a Firebase lookup |
 | Browser reaches the API through a rewrite | one origin, no CORS |
 | Ports and adapters with a pure domain layer | testable without Firebase or a provider |
+| The browser can use the Auth emulator, by the same guard as the API | screens can be tried without real accounts or keys |
+| Local database address is `127.0.0.1`, not `localhost` | on Windows `localhost` tries IPv6 first and each new connection waits |
 | `VMAX_DATABASE_URL`, local port 5433 | an old `.env` names a remote server in `DATABASE_URL`; port 5432 was in use |

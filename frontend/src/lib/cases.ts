@@ -1,0 +1,48 @@
+export type Status = "open" | "in_progress" | "pending_approval" | "resolved";
+
+export const STATUS_LABEL: Record<Status, string> = {
+  open: "Open",
+  in_progress: "In progress",
+  pending_approval: "Waiting for an answer",
+  resolved: "Resolved",
+};
+
+export const departmentLabel = (name: string) => (name === "Unassigned" ? "Not sure" : name);
+
+export const when = (iso: string) => new Date(iso).toLocaleString();
+
+export type Report = {
+  description: string;
+  latitude: number | null;
+  longitude: number | null;
+  created_at: string;
+};
+
+type Summary = {
+  id: string;
+  tracking_id: string;
+  type: "problem" | "question";
+  department: string;
+  status: Status;
+  ward: string;
+  created_at: string;
+  resolution: string | null;
+};
+
+type StaffFields = {
+  priority: string;
+  deadline_at: string;
+  overdue: boolean;
+  escalation_level: number;
+  report_count: number;
+};
+
+export type ListItem = Summary & { excerpt: string } & Partial<StaffFields>;
+
+export type CitizenCase = Summary & { my_reports: Report[] };
+
+export type StaffCase = Summary &
+  StaffFields & {
+    reports: Report[];
+    events: { action: string; actor: string; created_at: string }[];
+  };

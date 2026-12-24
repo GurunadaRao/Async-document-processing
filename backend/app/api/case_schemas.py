@@ -1,0 +1,155 @@
+"""Case requests and responses. Citizen and staff models are separate on purpose."""
+
+from datetime import datetime
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+
+from app.domain.cases import CaseType, Priority, Status
+from app.domain.departments import DEPARTMENTS, UNASSIGNED
+
+
+def _storable(value: str) -> str:
+    """PostgreSQL refuses NUL, and a lone surrogate cannot be encoded."""
+    if "\x00" in value:
+        raise ValueError("contains a character that cannot be stored")
+    value.encode()
+    return value
+
+
+def _department(value: str) -> str:
+    if value not in (*DEPARTMENTS, UNASSIGNED):
+        raise ValueError("unknown department")
+    return value
+
+
+class SubmitRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: CaseType
+    department: Annotated[str, AfterValidator(_department)]
+    ward: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=64),
+        AfterValidator(_storable),
+    ]
+    description: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=3, max_length=4000),
+        AfterValidator(_storable),
+    ]
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def coordinates_come_together(self) -> "SubmitRequest":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("latitude and longitude come together")
+        return self
+
+
+class OwnReport(BaseModel):
+    description: str
+    latitude: float | None
+    longitude: float | None
+    created_at: datetime
+
+
+class Rating(BaseModel):
+    rating: int
+    comment: str | None
+    created_at: datetime
+
+
+class CaseEvent(BaseModel):
+    action: str
+    actor: Literal["officer", "reporter", "system"]
+    detail: dict[str, Any]
+    created_at: datetime
+
+
+class Dispute(BaseModel):
+    reason: str
+    created_at: datetime
+
+
+class CitizenCase(BaseModel):
+    id: UUID
+    tracking_id: str
+    type: CaseType
+    department: str
+    status: Status
+    ward: str
+    created_at: datetime
+    resolution: str | None
+    my_reports: list[OwnReport]
+    my_rating: Rating | None = None  # ratings arrive with milestone 4a
+    can_dispute: bool = False  # disputes arrive with milestone 4
+
+
+class SubmittedCase(CitizenCase):
+    merged: bool = False  # duplicate merging arrives with milestone 7b
+
+
+class StaffCase(BaseModel):
+    id: UUID
+    tracking_id: str
+    type: CaseType
+    department: str
+    status: Status
+    ward: str
+    created_at: datetime
+    resolution: str | None
+    priority: Priority
+    deadline_at: datetime
+    overdue: bool
+    escalation_level: int
+    report_count: int
+    reports: list[OwnReport]  # every report's text and place, never who sent it
+    draft_answer: str | None
+    draft_citations: Any
+    events: list[CaseEvent]
+    dispute: Dispute | None = None  # milestone 4
+    allowed_actions: list[str] = []  # filled when the action routes exist, milestone 4a
+
+
+class CitizenItem(BaseModel):
+    id: UUID
+    tracking_id: str
+    type: CaseType
+    department: str
+    status: Status
+    ward: str
+    created_at: datetime
+    resolution: str | None
+    excerpt: str
+
+
+class StaffItem(BaseModel):
+    id: UUID
+    tracking_id: str
+    type: CaseType
+    department: str
+    status: Status
+    ward: str
+    created_at: datetime
+    resolution: str | None
+    excerpt: str
+    priority: Priority
+    deadline_at: datetime
+    overdue: bool
+    escalation_level: int
+    report_count: int
+
+
+class CaseList(BaseModel):
+    items: list[StaffItem | CitizenItem]
+    next_cursor: str | None

@@ -1,7 +1,12 @@
-"""Why a caller is refused. The API layer turns these into HTTP responses."""
+"""Why a request is refused. The API layer turns these into HTTP responses."""
 
 
-class AuthError(Exception):
+class DomainError(Exception):
+    code = "error"
+    message = "the request failed"
+
+
+class AuthError(DomainError):
     code = "forbidden"
     message = "not allowed"
 
@@ -49,3 +54,24 @@ class RateLimited(AuthError):
     def __init__(self, retry_after: int) -> None:
         super().__init__(self.message)
         self.retry_after = retry_after
+
+
+class SubmissionLimit(RateLimited):
+    message = "you can submit 10 reports an hour; try again later"
+
+
+class CaseNotFound(DomainError):
+    """Absent, or the caller may not view it. The two must look the same."""
+
+    code = "not_found"
+    message = "no such case"
+
+
+class BadCursor(DomainError):
+    code = "bad_request"
+    message = "invalid cursor"
+
+
+class DatabaseUnavailable(DomainError):
+    code = "unavailable"
+    message = "the service is unavailable"

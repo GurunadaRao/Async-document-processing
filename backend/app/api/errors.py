@@ -5,13 +5,27 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from app.domain.errors import AuthError, InvalidToken, RateLimited, SignInUnavailable
+from app.domain.errors import (
+    AuthError,
+    BadCursor,
+    CaseNotFound,
+    DatabaseUnavailable,
+    DomainError,
+    InvalidToken,
+    RateLimited,
+    SignInUnavailable,
+    SubmissionLimit,
+)
 
 _DEFAULT_CODES = {400: "bad_request", 404: "not_found", 405: "method_not_allowed"}
-_AUTH_STATUS: dict[type[AuthError], int] = {
+_STATUS: dict[type[DomainError], int] = {
+    BadCursor: 400,
     InvalidToken: 401,
+    CaseNotFound: 404,
     RateLimited: 429,
+    SubmissionLimit: 429,
     SignInUnavailable: 503,
+    DatabaseUnavailable: 503,
 }  # every other AuthError is 403
 
 
@@ -21,9 +35,9 @@ def error_response(
     return JSONResponse({"error": {"code": code, "message": message}}, status, headers)
 
 
-async def _auth_error(_: Request, exc: Exception) -> JSONResponse:
-    assert isinstance(exc, AuthError)
-    status = _AUTH_STATUS.get(type(exc), 403)
+async def _domain_error(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, DomainError)
+    status = _STATUS.get(type(exc), 403 if isinstance(exc, AuthError) else 500)
     headers = {}
     if status == 401:
         headers["WWW-Authenticate"] = "Bearer"
@@ -40,12 +54,16 @@ async def _http_error(_: Request, exc: Exception) -> JSONResponse:
 
 async def _validation_error(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)
-    fields = {".".join(str(p) for p in e["loc"][1:]): e["msg"] for e in exc.errors()}
+    if any(e["type"] == "json_invalid" for e in exc.errors()):
+        return error_response(400, "bad_request", "malformed request body")
+    fields = {
+        ".".join(str(p) for p in e["loc"][1:]) or str(e["loc"][0]): e["msg"] for e in exc.errors()
+    }
     error = {"code": "validation_failed", "message": "invalid request", "fields": fields}
     return JSONResponse({"error": error}, 422)
 
 
 def install(app: FastAPI) -> None:
-    app.add_exception_handler(AuthError, _auth_error)
+    app.add_exception_handler(DomainError, _domain_error)
     app.add_exception_handler(HTTPException, _http_error)
     app.add_exception_handler(RequestValidationError, _validation_error)

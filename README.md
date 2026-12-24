@@ -3,7 +3,7 @@
 Citizen grievance redressal for one municipality: citizens report, officers resolve against a
 deadline, admins maintain a pool of official documents.
 
-**Today:** Google sign-in code, access rules, role command and the case tables. No case features yet.
+**Today:** Google sign-in, access rules, the role command, and submitting, listing and viewing cases.
 
 ## Setup
 
@@ -50,11 +50,29 @@ uv run python -m app.set_role EMAIL dept_officer --department Water
 
 Roles: `citizen`, `junior_officer`, `dept_officer`, `dept_head`, `commissioner`.
 
+## Try it without Firebase keys
+
+The Auth emulator (needs Java and `firebase-tools`) stands in for Google sign-in. In a third
+terminal, from the repository root:
+
+```bash
+firebase emulators:start --only auth --project demo-vmax
+```
+
+Start the API with these set, then the frontend as above. Use the same settings for `set_role`.
+
+```bash
+FIREBASE_PROJECT_ID=demo-vmax FIREBASE_CREDENTIALS_PATH= AUTH_EMULATOR_ENABLED=true \
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_WEB_API_KEY=fake \
+FIREBASE_AUTH_DOMAIN=demo-vmax.firebaseapp.com FIREBASE_APP_ID=demo \
+uv run uvicorn app.main:app --reload
+```
+
 ## Check
 
 ```bash
 cd backend && uv run ruff check . && uv run mypy app && uv run pytest
-# database tests too: set TEST_DATABASE_URL=postgresql+asyncpg://vmax:vmax@localhost:5433/vmax_test
+# database tests too: set TEST_DATABASE_URL=postgresql+asyncpg://vmax:vmax@127.0.0.1:5433/vmax_test
 cd ../frontend && npm run lint && npm run build
 ```
 

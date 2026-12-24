@@ -29,7 +29,7 @@ All routes are under `/v1`, except `GET /healthz`. The browser calls them throug
 
 | Route | Response |
 |:--|:--|
-| `GET /auth/config` | `{apiKey, authDomain, projectId, appId, messagingSenderId, vapidKey}` |
+| `GET /auth/config` | `{apiKey, authDomain, projectId, appId, messagingSenderId, vapidKey, authEmulatorUrl}` (the last is `null` except in emulator mode) |
 | `GET /auth/me` | `{uid, email, role, department}` |
 | `POST /auth/logout` | `204`; signs the caller out on every device |
 | `GET /departments` | `{"items": ["Water", "Roads", "Sanitation", "Electricity", "Other"]}`; the form adds "Not sure", sent as `Unassigned` |
@@ -140,5 +140,7 @@ Document: `{id, filename, status, attempts, error, size_bytes, replaces_id, crea
 
 ## Current code
 
-Built today: `/healthz` and the Session routes above. `API_DOCS_ENABLED=true` serves `/docs` on the
+Built today: `/healthz`, the Session routes above, and `POST /cases`, `GET /cases` and
+`GET /cases/{id}`. Until their milestones add them, `my_rating` and `dispute` are `null`,
+`can_dispute` and `merged` are `false`, and `allowed_actions` is empty. `API_DOCS_ENABLED=true` serves `/docs` on the
 API port for local work.
