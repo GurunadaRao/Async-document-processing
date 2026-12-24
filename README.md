@@ -48,7 +48,16 @@ Give a role, from `backend/`, to a user who has signed in once:
 uv run python -m app.set_role EMAIL dept_officer --department Water
 ```
 
-Roles: `citizen`, `junior_officer`, `dept_officer`, `dept_head`, `commissioner`.
+Roles: `citizen`, `junior_officer`, `dept_officer`, `dept_head`, `commissioner`, `admin`.
+
+`admin`, `dept_head` and `commissioner` need an authenticator app first:
+
+1. Upgrade the Firebase project to Identity Platform (Firebase console > Authentication > Settings).
+2. From `backend/`, switch authenticator codes on once: `uv run python -m app.enable_totp`
+3. The user signs in, opens **Authenticator app**, and enters the setup key in their app.
+4. Give the role with `set_role`, as above. They are asked for a code at the next sign-in.
+
+The Auth emulator does not support authenticator codes, so this needs a real project.
 
 ## Try it without Firebase keys
 

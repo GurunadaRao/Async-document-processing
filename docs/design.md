@@ -167,8 +167,11 @@ dependency injection container.
 - Every request by an `admin`, `dept_head` or `commissioner` requires the TOTP second factor.
   Admin writes also require a sign-in less than 1 hour old.
   The expected claim is `firebase.sign_in_second_factor == "totp"`; confirm it on a real token.
-- `set_role` refuses those three roles for an account with no enrolled TOTP factor, so users enrol first. A lost
-  device is reset by a server command.
+- `set_role` refuses those three roles for an account with no enrolled TOTP factor, so users enrol
+  first, on the Authenticator app page. It shows the setup key and an `otpauth://` link, not a QR
+  code (no extra library).
+- TOTP is switched on for the project once, by `python -m app.enable_totp`.
+- A lost device is reset by a server command (not yet written).
 - For staff the browser uses session persistence and signs out after 30 idle minutes. This is a
   browser control; the API does not enforce it.
 - `set_role` writes a `role_changed` event (actor `cli:<server user>`; detail: target uid, role,
