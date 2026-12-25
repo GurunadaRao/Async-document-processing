@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { CodeForm } from "@/components/code-form";
+import { NotificationsLink } from "@/components/notifications-link";
 import { api } from "@/lib/api";
 import { loadAuth } from "@/lib/firebase";
 import { forgetActivity, useStaffSession } from "@/lib/staff-session";
@@ -99,6 +100,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             {me.email} · {me.role}
             {me.department && ` · ${me.department}`}
           </span>
+          <NotificationsLink auth={auth} />
           {me.role === "admin" && <Link href="/documents">Documents</Link>}
           <Link href="/authenticator">Authenticator app</Link>
           <button onClick={() => signOut(auth)}>Sign out</button>

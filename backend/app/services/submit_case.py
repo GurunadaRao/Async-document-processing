@@ -7,6 +7,7 @@ from uuid import UUID
 
 from app.domain import cases
 from app.domain.cases import Case, NewReport, Report
+from app.domain.notifications import Kind
 from app.domain.policy import User
 from app.services.ports import CaseRepository, CaseStore
 
@@ -36,6 +37,8 @@ class SubmitCase:
                 case_id = await self._create(repo, report, now)
                 await repo.add_report(case_id, user.uid, key, report, now)
                 await repo.add_event(case_id, user.uid, "submitted", now)
+                await repo.notify(case_id, Kind.SUBMITTED, now)
+                await repo.notify(case_id, Kind.ASSIGNED, now)
             case = await repo.get_case(case_id)
             assert case is not None
             own = [r for r in await repo.reports(case_id) if r.reporter_uid == user.uid]

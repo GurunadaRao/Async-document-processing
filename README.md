@@ -5,7 +5,7 @@ deadline, admins maintain a pool of official documents.
 
 **Today:** Google sign-in, access rules, the role command, and submitting, viewing, starting, resolving, answering, rating and disputing cases, changing
 priority, reassigning departments and signing out idle staff. Admins upload, replace and retire
-documents, and a worker reads them into searchable passages, and officers see the relevant ones on a case.
+documents, and a worker reads them into searchable passages, and officers see the relevant ones on a case. Users see their notifications on the website.
 
 ## Setup
 

@@ -12,7 +12,8 @@ from app.adapters.case_repo import SqlCaseStore
 from app.adapters.document_repo import SqlDocumentStore, SqlPassageSearch
 from app.adapters.embedder import GeminiEmbedder
 from app.adapters.firebase import FirebaseTokenVerifier, check_emulator_setting
-from app.api import cases, documents, errors, middleware
+from app.adapters.notification_repo import SqlNotificationStore
+from app.api import cases, documents, errors, middleware, notifications
 from app.api.routes import router
 from app.config import Settings, get_settings
 from app.domain.rate_limit import RateLimiter
@@ -20,6 +21,7 @@ from app.services.act_on_case import ActOnCase
 from app.services.authentication import Authenticator, TokenVerifier
 from app.services.find_passages import FindPassages
 from app.services.manage_documents import ManageDocuments
+from app.services.notifications import Notifications
 from app.services.ports import Embedder
 from app.services.read_cases import ReadCases
 from app.services.submit_case import SubmitCase
@@ -66,11 +68,13 @@ def create_app(
     if embedder is None and settings.ai_enabled and settings.gemini_api_key:
         embedder = GeminiEmbedder(settings.gemini_api_key)
     app.state.find_passages = FindPassages(store, SqlPassageSearch(engine), embedder, clock)
+    app.state.notifications = Notifications(SqlNotificationStore(engine), clock)
     errors.install(app)
     middleware.install(app, docs_enabled=docs)
     app.include_router(router)
     app.include_router(cases.router)
     app.include_router(documents.router)
+    app.include_router(notifications.router)
     return app
 
 

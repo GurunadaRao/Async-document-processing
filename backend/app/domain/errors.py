@@ -143,3 +143,8 @@ class SearchUnavailable(DomainError):
 
     code = "unavailable"
     message = "document search is unavailable"
+
+
+class NotificationNotFound(DomainError):
+    code = "not_found"
+    message = "no such notification"

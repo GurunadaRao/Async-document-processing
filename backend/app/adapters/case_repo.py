@@ -27,6 +27,7 @@ from app.domain.cases import (
     Status,
 )
 from app.domain.errors import DatabaseUnavailable
+from app.domain.notifications import AUDIENCE, Kind
 from app.domain.policy import Scope, ScopeKind
 
 _AFTER = """
@@ -294,6 +295,30 @@ class SqlCaseRepository:
                 "action": action,
                 "detail": json.dumps(detail or {}),
                 "now": now,
+            },
+        )
+
+    async def notify(self, case_id: UUID, kind: Kind, now: datetime) -> None:
+        audience = AUDIENCE[kind]
+        await self._conn.execute(
+            text(
+                "INSERT INTO notifications (uid, case_id, kind, created_at, push_after) "
+                "SELECT told.uid, :id, :kind, :now, :now FROM ("
+                "SELECT reporter_uid AS uid FROM case_reports "
+                "WHERE case_id = :id AND CAST(:reporters AS boolean) "
+                "UNION "  # someone who is both is told once
+                "SELECT s.uid FROM staff s JOIN cases c ON c.id = :id "
+                "WHERE CAST(:head AS boolean) AND ("
+                "(s.role = 'dept_head' AND s.department = c.department) "
+                "OR (s.role = 'commissioner' AND NOT EXISTS (SELECT 1 FROM staff h "
+                "WHERE h.role = 'dept_head' AND h.department = c.department)))) AS told"
+            ),
+            {
+                "id": case_id,
+                "kind": kind.value,
+                "now": now,
+                "reporters": audience.reporters,
+                "head": audience.department_head,
             },
         )
 

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.domain.cases import Case, CaseType, Status, can_dispute
+from app.domain.notifications import Kind
 from app.domain.policy import Action, User, can
 
 
@@ -15,14 +16,27 @@ class Transition:
     from_statuses: tuple[Status, ...]
     to: Status
     event: str
+    notify: Kind | None
 
 
-START = Transition("start", Action.START, (Status.OPEN,), Status.IN_PROGRESS, "started")
+START = Transition(
+    "start", Action.START, (Status.OPEN,), Status.IN_PROGRESS, "started", Kind.STARTED
+)
 RESOLVE = Transition(
-    "resolve", Action.RESOLVE, (Status.OPEN, Status.IN_PROGRESS), Status.RESOLVED, "resolved"
+    "resolve",
+    Action.RESOLVE,
+    (Status.OPEN, Status.IN_PROGRESS),
+    Status.RESOLVED,
+    "resolved",
+    Kind.RESOLVED,
 )
 APPROVE = Transition(
-    "approve", Action.APPROVE_ANSWER, (Status.PENDING_APPROVAL,), Status.RESOLVED, "approved"
+    "approve",
+    Action.APPROVE_ANSWER,
+    (Status.PENDING_APPROVAL,),
+    Status.RESOLVED,
+    "approved",
+    Kind.RESOLVED,
 )
 TRANSITIONS = (START, RESOLVE, APPROVE)
 

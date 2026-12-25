@@ -118,12 +118,13 @@ when AI is off or the provider cannot answer.
 
 | Route | Request | Response |
 |:--|:--|:--|
-| `GET /notifications` | cursor | `{items: [{id, kind, case_id, tracking_id, created_at, read_at}], next_cursor}` |
+| `GET /notifications` | cursor | `{items: [{id, kind, case_id, tracking_id, created_at, read_at}], next_cursor, unread}` |
 | `POST /notifications/{id}/read` | | `204` |
 | `POST /devices` | `{"token": "…"}` | `204` |
 | `DELETE /devices` | `{"token": "…"}` | `204`; called at sign-out |
 
 Users reach only their own notifications and devices. A push contains `{case_id, tracking_id, kind}`.
+The list and read routes are built; the device routes and push are not.
 
 ## Admin documents
 

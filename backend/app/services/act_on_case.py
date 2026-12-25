@@ -8,6 +8,7 @@ from app.domain import cases
 from app.domain.cases import Priority, Rating, Status
 from app.domain.errors import Forbidden, InvalidState
 from app.domain.lifecycle import Transition
+from app.domain.notifications import Kind
 from app.domain.policy import Action, User, can
 from app.services.ports import CaseStore
 from app.services.read_cases import CaseDetail, load_detail
@@ -39,6 +40,8 @@ class ActOnCase:
             if not moved:
                 raise InvalidState
             await repo.add_event(case_id, user.uid, change.event, now)
+            if change.notify:
+                await repo.notify(case_id, change.notify, now)
             return await load_detail(repo, user, case_id, now)
 
     async def rate(self, user: User, case_id: UUID, rating: int, comment: str | None) -> Rating:
@@ -79,6 +82,7 @@ class ActOnCase:
                 raise InvalidState
             change = {"from": case.department, "to": department}
             await repo.add_event(case_id, user.uid, "reassigned", now, change)
+            await repo.notify(case_id, Kind.ASSIGNED, now)
             return await load_detail(repo, user, case_id, now)
 
     async def dispute(self, user: User, case_id: UUID, reason: str) -> CaseDetail:
@@ -96,4 +100,5 @@ class ActOnCase:
             await repo.add_dispute(case_id, user.uid, reason, now)
             await repo.clear_ratings(case_id)  # reporters rate the final fix
             await repo.add_event(case_id, user.uid, "disputed", now)
+            await repo.notify(case_id, Kind.DISPUTED, now)
             return await load_detail(repo, user, case_id, now)
