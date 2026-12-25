@@ -17,6 +17,7 @@ from app.domain.cases import (
     Report,
     Status,
 )
+from app.domain.documents import Document, NewDocument
 from app.domain.policy import Scope
 
 
@@ -105,3 +106,27 @@ class CaseStore(Protocol):
     def transaction(self) -> AbstractAsyncContextManager[CaseRepository]:
         """Commits on success. Raises DatabaseUnavailable."""
         ...
+
+
+class DocumentRepository(Protocol):
+    async def lock_ready(self, document_id: UUID) -> bool:
+        """True if the document is ready; holds it so until the transaction ends."""
+        ...
+
+    async def add(self, new: NewDocument, uid: str, now: datetime) -> Document:
+        """Raises DuplicateDocument for a file, or a replacement, that is already live."""
+        ...
+
+    async def get(self, document_id: UUID) -> Document | None: ...
+    async def list(self, after: Position | None, limit: int) -> list[Document]: ...
+    async def retire(self, document_id: UUID, now: datetime) -> bool:
+        """False if it is already retired."""
+        ...
+
+    async def add_event(
+        self, document_id: UUID, actor_uid: str, action: str, now: datetime
+    ) -> None: ...
+
+
+class DocumentStore(Protocol):
+    def transaction(self) -> AbstractAsyncContextManager[DocumentRepository]: ...

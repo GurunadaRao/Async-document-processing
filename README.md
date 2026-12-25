@@ -4,7 +4,8 @@ Citizen grievance redressal for one municipality: citizens report, officers reso
 deadline, admins maintain a pool of official documents.
 
 **Today:** Google sign-in, access rules, the role command, and submitting, viewing, starting, resolving, answering, rating and disputing cases, changing
-priority, reassigning departments and signing out idle staff.
+priority, reassigning departments and signing out idle staff. Admins upload, replace and retire
+documents; nothing reads them yet.
 
 ## Setup
 

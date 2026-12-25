@@ -266,3 +266,5 @@ successful run.
 | Duplicates are matched during submission, with a time limit | no merged-case state and no tracking ID that changes later |
 | At risk, overdue and severity are worked out, not stored | nothing to keep in step |
 | A precedent has its own table, not a `documents` row | it has no file, and one passage |
+| Upload routes read the body themselves, after the policy check | declared file parameters are read before any guard runs |
+| `proxyClientMaxBodySize` is 11 MB in Next | its 10 MB default cuts off a full-size upload |

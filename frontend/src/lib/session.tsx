@@ -99,6 +99,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             {me.email} · {me.role}
             {me.department && ` · ${me.department}`}
           </span>
+          {me.role === "admin" && <Link href="/documents">Documents</Link>}
           <Link href="/authenticator">Authenticator app</Link>
           <button onClick={() => signOut(auth)}>Sign out</button>
         </header>

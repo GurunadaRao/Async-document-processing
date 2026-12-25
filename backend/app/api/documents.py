@@ -1,0 +1,89 @@
+"""Admin document routes. All need the admin role; writes need a recent sign-in."""
+
+from dataclasses import asdict
+from datetime import datetime
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel
+
+from app.api import cursor
+from app.api.auth import require
+from app.api.upload import read_upload
+from app.domain.documents import Document, DocumentStatus
+from app.domain.policy import Action, User
+from app.services.manage_documents import ManageDocuments
+
+router = APIRouter(prefix="/v1/admin/documents")
+
+Reader = Annotated[User, Depends(require(Action.MANAGE_DOCUMENTS))]
+Writer = Annotated[User, Depends(require(Action.MANAGE_DOCUMENTS, recent_sign_in=True))]
+
+
+class DocumentBody(BaseModel):
+    id: UUID
+    filename: str
+    status: DocumentStatus
+    attempts: int
+    error: str | None
+    size_bytes: int
+    replaces_id: UUID | None
+    created_at: datetime
+
+
+class DocumentList(BaseModel):
+    items: list[DocumentBody]
+    next_cursor: str | None
+
+
+def get_manage_documents(request: Request) -> ManageDocuments:
+    service: ManageDocuments = request.app.state.manage_documents
+    return service
+
+
+Documents = Annotated[ManageDocuments, Depends(get_manage_documents)]
+
+
+def _body(document: Document) -> DocumentBody:
+    return DocumentBody(**asdict(document))
+
+
+_FORM = {
+    "type": "object",
+    "required": ["file"],
+    "properties": {
+        "file": {"type": "string", "format": "binary"},
+        "replaces_id": {"type": "string", "format": "uuid"},
+    },
+}
+
+
+@router.post(
+    "",
+    status_code=202,
+    openapi_extra={"requestBody": {"content": {"multipart/form-data": {"schema": _FORM}}}},
+)
+async def upload(request: Request, user: Writer, documents: Documents) -> DocumentBody:
+    filename, content, replaces_id = await read_upload(request)
+    return _body(await documents.upload(user, filename, content, replaces_id))
+
+
+@router.get("")
+async def list_documents(
+    user: Reader,
+    documents: Documents,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    page: Annotated[str | None, Query(alias="cursor", max_length=200)] = None,
+) -> DocumentList:
+    after = cursor.decode(page) if page is not None else None
+    found = await documents.list(after=after, limit=limit)
+    return DocumentList(
+        items=[_body(d) for d in found.items],
+        next_cursor=cursor.encode(found.next) if found.next else None,
+    )
+
+
+@router.post("/{document_id}/retire")
+async def retire(document_id: UUID, user: Writer, documents: Documents) -> DocumentBody:
+    return _body(await documents.retire(user, document_id))

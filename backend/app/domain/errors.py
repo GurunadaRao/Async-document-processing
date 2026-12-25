@@ -82,3 +82,37 @@ class InvalidState(DomainError):
 
     code = "invalid_state"
     message = "the case is not in a state that allows this"
+
+
+class DocumentNotFound(DomainError):
+    code = "not_found"
+    message = "no such document"
+
+
+class DocumentState(InvalidState):
+    message = "the document is not in a state that allows this"
+
+
+class DuplicateDocument(DomainError):
+    code = "duplicate_document"
+    message = "this file is already uploaded, or that document is already being replaced"
+
+
+class FileTooLarge(DomainError):
+    code = "file_too_large"
+    message = "the file is over 10 MB"
+
+
+class UnsupportedType(DomainError):
+    code = "unsupported_type"
+    message = "upload a PDF or DOCX file"
+
+
+class BadUpload(DomainError):
+    code = "bad_request"
+    message = "send one file as a multipart form"
+
+
+class InvalidFilename(DomainError):
+    code = "validation_failed"
+    message = "the file name must be 1 to 255 characters"

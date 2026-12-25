@@ -14,7 +14,8 @@ export class ApiError extends Error {
 export async function api<T>(auth: Auth, path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${await auth.currentUser?.getIdToken()}`);
-  if (init.body) headers.set("Content-Type", "application/json");
+  // For a file upload the browser must set the type itself, with the form's boundary.
+  if (typeof init.body === "string") headers.set("Content-Type", "application/json");
   let res: Response;
   try {
     res = await fetch(path, { ...init, headers });
