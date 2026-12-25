@@ -141,7 +141,6 @@ Document: `{id, filename, status, attempts, error, size_bytes, replaces_id, crea
 ## Current code
 
 Built today: `/healthz`, the Session routes above, and `POST /cases`, `GET /cases` and
-`GET /cases/{id}`, and the start, resolve, approve and rating actions. Until their milestones
-add them, `dispute` is `null`, `can_dispute` and `merged` are `false`, and `allowed_actions`
-never lists `priority`, `reassign`, `split` or `dispute`. `API_DOCS_ENABLED=true` serves `/docs` on the
+`GET /cases/{id}`, and the start, resolve, approve, priority, reassign, dispute and rating actions.
+Until its milestone adds splitting, `merged` is `false` and `allowed_actions` never lists `split`. `API_DOCS_ENABLED=true` serves `/docs` on the
 API port for local work.

@@ -1,10 +1,11 @@
-"""Use cases: start, resolve, answer and rate a case."""
+"""Use cases: every change to an existing case."""
 
 from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID
 
-from app.domain.cases import Rating, Status
+from app.domain import cases
+from app.domain.cases import Priority, Rating, Status
 from app.domain.errors import Forbidden, InvalidState
 from app.domain.lifecycle import Transition
 from app.domain.policy import Action, User, can
@@ -51,3 +52,48 @@ class ActOnCase:
                 raise InvalidState
             await repo.add_event(case_id, user.uid, "rated", now)
             return saved
+
+    async def set_priority(self, user: User, case_id: UUID, priority: Priority) -> CaseDetail:
+        async with self._store.transaction() as repo:
+            now = self._clock()
+            case = (await load_detail(repo, user, case_id, now)).case
+            if not can(user, Action.SET_PRIORITY, department=case.department):
+                raise Forbidden
+            if case.type is not cases.CaseType.PROBLEM or case.status is Status.RESOLVED:
+                raise InvalidState
+            if priority is not case.priority:  # a repeat changes nothing and logs nothing
+                deadline = cases.deadline_for(priority, case.clock_started_at)
+                if not await repo.set_priority(case, priority, deadline, now):
+                    raise InvalidState
+                change = {"from": case.priority.value, "to": priority.value}
+                await repo.add_event(case_id, user.uid, "priority_changed", now, change)
+            return await load_detail(repo, user, case_id, now)
+
+    async def reassign(self, user: User, case_id: UUID, department: str) -> CaseDetail:
+        async with self._store.transaction() as repo:
+            now = self._clock()
+            case = (await load_detail(repo, user, case_id, now)).case
+            if not can(user, Action.REASSIGN, department=case.department):
+                raise Forbidden
+            if not await repo.reassign(case, department, now):
+                raise InvalidState
+            change = {"from": case.department, "to": department}
+            await repo.add_event(case_id, user.uid, "reassigned", now, change)
+            return await load_detail(repo, user, case_id, now)
+
+    async def dispute(self, user: User, case_id: UUID, reason: str) -> CaseDetail:
+        async with self._store.transaction() as repo:
+            now = self._clock()
+            found = await load_detail(repo, user, case_id, now)
+            if not can(user, Action.DISPUTE, reporter_uids=found.reporter_uids):
+                raise Forbidden
+            case = found.case
+            if not cases.can_dispute(case, disputed=found.dispute is not None, now=now):
+                raise InvalidState
+            deadline = cases.deadline_for(case.priority, now)
+            if not await repo.reopen(case, deadline, now):
+                raise InvalidState
+            await repo.add_dispute(case_id, user.uid, reason, now)
+            await repo.clear_ratings(case_id)  # reporters rate the final fix
+            await repo.add_event(case_id, user.uid, "disputed", now)
+            return await load_detail(repo, user, case_id, now)

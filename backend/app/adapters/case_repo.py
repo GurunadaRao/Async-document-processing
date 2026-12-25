@@ -1,5 +1,6 @@
 """SQL for cases. The conditions match `docs/db/queries.sql`."""
 
+import json
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -15,6 +16,7 @@ from app.domain.cases import (
     EXCERPT_CHARS,
     Case,
     CaseType,
+    Dispute,
     Event,
     ListedCase,
     NewReport,
@@ -191,6 +193,64 @@ class SqlCaseRepository:
         )
         return bool(found)
 
+    async def set_priority(
+        self, case: Case, priority: Priority, deadline_at: datetime, now: datetime
+    ) -> bool:
+        found = await self._all(
+            "UPDATE cases SET priority = :priority, deadline_at = :deadline_at, updated_at = :now "
+            "WHERE id = :id AND type = 'problem' AND status <> 'resolved' "
+            "AND priority = :seen AND department = :department RETURNING id",
+            {
+                "id": case.id,
+                "priority": priority.value,
+                "deadline_at": deadline_at,
+                "now": now,
+                "seen": case.priority.value,
+                "department": case.department,
+            },
+        )
+        return bool(found)
+
+    async def reassign(self, case: Case, department: str, now: datetime) -> bool:
+        found = await self._all(
+            "UPDATE cases SET department = :to, updated_at = :now "
+            "WHERE id = :id AND status <> 'resolved' AND department = :seen "
+            "AND department <> :to RETURNING id",
+            {"id": case.id, "to": department, "seen": case.department, "now": now},
+        )
+        return bool(found)
+
+    async def reopen(self, case: Case, deadline_at: datetime, now: datetime) -> bool:
+        # The update locks the row, so a rating in flight waits and then sees the case open.
+        found = await self._all(
+            "UPDATE cases SET status = 'open', resolved_at = NULL, escalation_level = 1, "
+            "clock_started_at = :now, deadline_at = :deadline_at, updated_at = :now "
+            "WHERE id = :id AND type = 'problem' AND status = 'resolved' "
+            "AND priority = :seen RETURNING id",
+            {"id": case.id, "deadline_at": deadline_at, "now": now, "seen": case.priority.value},
+        )
+        return bool(found)
+
+    async def add_dispute(self, case_id: UUID, uid: str, reason: str, now: datetime) -> None:
+        await self._conn.execute(
+            text(
+                "INSERT INTO case_disputes (case_id, reporter_uid, reason, created_at) "
+                "VALUES (:id, :uid, :reason, :now)"
+            ),
+            {"id": case_id, "uid": uid, "reason": reason, "now": now},
+        )
+
+    async def dispute(self, case_id: UUID) -> Dispute | None:
+        found = await self._all(
+            "SELECT reason, created_at FROM case_disputes WHERE case_id = :id", {"id": case_id}
+        )
+        return Dispute(**found[0]) if found else None
+
+    async def clear_ratings(self, case_id: UUID) -> None:
+        await self._conn.execute(
+            text("DELETE FROM case_ratings WHERE case_id = :id"), {"id": case_id}
+        )
+
     async def rating(self, case_id: UUID, uid: str) -> Rating | None:
         found = await self._all(
             "SELECT rating, comment, created_at FROM case_ratings "
@@ -215,19 +275,33 @@ class SqlCaseRepository:
         )
         return Rating(**found[0]) if found else None
 
-    async def add_event(self, case_id: UUID, actor_uid: str, action: str, now: datetime) -> None:
+    async def add_event(
+        self,
+        case_id: UUID,
+        actor_uid: str,
+        action: str,
+        now: datetime,
+        detail: dict[str, str] | None = None,
+    ) -> None:
         await self._conn.execute(
             text(
-                "INSERT INTO case_events (case_id, actor_uid, action, created_at) "
-                "VALUES (:case_id, :actor, :action, :now)"
+                "INSERT INTO case_events (case_id, actor_uid, action, detail, created_at) "
+                "VALUES (:case_id, :actor, :action, CAST(:detail AS jsonb), :now)"
             ),
-            {"case_id": case_id, "actor": actor_uid, "action": action, "now": now},
+            {
+                "case_id": case_id,
+                "actor": actor_uid,
+                "action": action,
+                "detail": json.dumps(detail or {}),
+                "now": now,
+            },
         )
 
     async def get_case(self, case_id: UUID) -> Case | None:
         found = await self._all(
             "SELECT id, tracking_id, type, department, priority, status, ward, deadline_at, "
-            "escalation_level, draft_answer, draft_citations, resolution, created_at "
+            "escalation_level, draft_answer, draft_citations, resolution, created_at, "
+            "clock_started_at, resolved_at "
             "FROM cases WHERE id = :id",
             {"id": case_id},
         )

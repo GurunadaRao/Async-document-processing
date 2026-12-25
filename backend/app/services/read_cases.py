@@ -7,6 +7,7 @@ from uuid import UUID
 
 from app.domain.cases import (
     Case,
+    Dispute,
     Event,
     ListedCase,
     Position,
@@ -31,6 +32,8 @@ class CaseDetail:
     reporter_uids: frozenset[str]
     my_rating: Rating | None
     allowed_actions: list[str]
+    dispute: Dispute | None  # the reason is for the staff view only
+    caller_uid: str
 
 
 @dataclass(frozen=True)
@@ -50,6 +53,7 @@ async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: date
     if view is None:
         raise CaseNotFound
     events: list[Event] = []
+    dispute = await repo.dispute(case_id)
     if view is View.STAFF:
         events = await repo.events(case_id)
     else:
@@ -63,7 +67,16 @@ async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: date
         overdue=is_overdue(case, now),
         reporter_uids=reporters,
         my_rating=rating,
-        allowed_actions=allowed_actions(user, case, reporters, rated=rating is not None),
+        allowed_actions=allowed_actions(
+            user,
+            case,
+            reporters,
+            rated=rating is not None,
+            disputed=dispute is not None,
+            now=now,
+        ),
+        dispute=dispute,
+        caller_uid=user.uid,
     )
 
 

@@ -41,11 +41,16 @@ export type ListItem = Summary & { excerpt: string } & Partial<StaffFields>;
 
 export type Rating = { rating: number; comment: string | null };
 
-export type CitizenCase = Summary & { my_reports: Report[]; my_rating: Rating | null };
+export type CitizenCase = Summary & {
+  my_reports: Report[];
+  my_rating: Rating | null;
+  can_dispute: boolean;
+};
 
 export type StaffCase = Summary &
   StaffFields & {
     reports: Report[];
     events: { action: string; actor: string; created_at: string }[];
     allowed_actions: string[];
+    dispute: { reason: string; created_at: string } | null;
   };

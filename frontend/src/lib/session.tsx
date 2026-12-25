@@ -16,6 +16,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { CodeForm } from "@/components/code-form";
 import { api } from "@/lib/api";
 import { loadAuth } from "@/lib/firebase";
+import { forgetActivity, useStaffSession } from "@/lib/staff-session";
 
 type Me = { uid: string; email: string | null; role: string; department: string | null };
 type Session = { auth: Auth; me: Me };
@@ -72,7 +73,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useStaffSession(auth, me?.role);
+
   function signIn(loaded: Auth) {
+    forgetActivity(); // a new sign-in starts a new idle period
     setError("");
     signInWithPopup(loaded, new GoogleAuthProvider()).catch((e: MultiFactorError) => {
       if (e.code !== "auth/multi-factor-auth-required") return setError(e.message);

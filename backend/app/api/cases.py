@@ -14,9 +14,13 @@ from app.api.case_schemas import (
     CaseList,
     CitizenCase,
     CitizenItem,
+    Dispute,
+    DisputeRequest,
     OwnReport,
+    PriorityRequest,
     Rating,
     RatingRequest,
+    ReassignRequest,
     ResolveRequest,
     StaffCase,
     StaffItem,
@@ -85,14 +89,25 @@ def _event(event: Event) -> CaseEvent:
     )
 
 
+def _citizen(found: CaseDetail) -> CitizenCase:
+    """Only the caller's own reports and rating, even for someone who also has a staff view."""
+    own = [_own(r) for r in found.reports if r.reporter_uid == found.caller_uid]
+    rating = Rating(**asdict(found.my_rating)) if found.my_rating else None
+    return CitizenCase.model_validate(
+        _common(found.case)
+        | {
+            "my_reports": own,
+            "my_rating": rating,
+            "can_dispute": "dispute" in found.allowed_actions,
+        }
+    )
+
+
 def _detail(found: CaseDetail) -> CitizenCase | StaffCase:
     case = found.case
-    reports = [_own(r) for r in found.reports]
     if found.view is View.CITIZEN:
-        rating = Rating(**asdict(found.my_rating)) if found.my_rating else None
-        return CitizenCase.model_validate(
-            _common(case) | {"my_reports": reports, "my_rating": rating}
-        )
+        return _citizen(found)
+    reports = [_own(r) for r in found.reports]
     return StaffCase.model_validate(
         _common(case)
         | {
@@ -106,6 +121,7 @@ def _detail(found: CaseDetail) -> CitizenCase | StaffCase:
             "draft_citations": case.draft_citations,
             "events": [_event(e) for e in found.events],
             "allowed_actions": found.allowed_actions,
+            "dispute": Dispute(**asdict(found.dispute)) if found.dispute else None,
         }
     )
 
@@ -130,7 +146,7 @@ async def submit(
     reports = [_own(r) for r in result.own_reports]
     # A repeated key can return a case that has since been rated; open the case to see that.
     return SubmittedCase.model_validate(
-        _common(result.case) | {"my_reports": reports, "my_rating": None}
+        _common(result.case) | {"my_reports": reports, "my_rating": None, "can_dispute": False}
     )
 
 
@@ -181,3 +197,24 @@ async def approve(
 @router.post("/{case_id}/rating", status_code=201)
 async def rate(case_id: UUID, body: RatingRequest, user: CurrentUser, act: Actions) -> Rating:
     return Rating(**asdict(await act.rate(user, case_id, body.rating, body.comment or None)))
+
+
+@router.post("/{case_id}/priority")
+async def set_priority(
+    case_id: UUID, body: PriorityRequest, user: CurrentUser, act: Actions
+) -> StaffCase | CitizenCase:
+    return _detail(await act.set_priority(user, case_id, body.priority))
+
+
+@router.post("/{case_id}/reassign")
+async def reassign(
+    case_id: UUID, body: ReassignRequest, user: CurrentUser, act: Actions
+) -> StaffCase | CitizenCase:
+    return _detail(await act.reassign(user, case_id, body.department))
+
+
+@router.post("/{case_id}/dispute")
+async def dispute(
+    case_id: UUID, body: DisputeRequest, user: CurrentUser, act: Actions
+) -> CitizenCase:
+    return _citizen(await act.dispute(user, case_id, body.reason))

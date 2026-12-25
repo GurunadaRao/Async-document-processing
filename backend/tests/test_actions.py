@@ -42,7 +42,7 @@ def test_start_then_resolve(client: TestClient) -> None:
     started = act(client, "water", case, "start")
     assert started.status_code == 200
     assert started.json()["status"] == "in_progress"
-    assert started.json()["allowed_actions"] == ["resolve"]
+    assert started.json()["allowed_actions"] == ["resolve", "priority"]
     done = act(client, "head", case, "resolve", {"resolution": "  Pipe replaced "})
     assert done.json()["status"] == "resolved" and done.json()["resolution"] == "Pipe replaced"
     assert done.json()["overdue"] is False and done.json()["allowed_actions"] == []
@@ -68,7 +68,12 @@ def test_approvers_answer_questions(client: TestClient, who: str) -> None:
 
 @pytest.mark.parametrize(
     "who, expected",
-    [("water", ["start", "resolve"]), ("junior", []), ("head", ["start", "resolve"])],
+    [
+        ("water", ["start", "resolve", "priority"]),
+        ("junior", []),
+        ("head", ["start", "resolve", "priority"]),
+        ("chief", ["start", "resolve", "priority", "reassign"]),
+    ],
 )
 def test_allowed_actions_follow_the_role(client: TestClient, who: str, expected: list[str]) -> None:
     assert view(client, who, new_case(client)).json()["allowed_actions"] == expected
@@ -141,9 +146,9 @@ def test_each_reporter_rates_once_after_resolution(client: TestClient) -> None:
 def test_a_staff_reporter_is_offered_the_rating(client: TestClient) -> None:
     case = str(submit(client, "water").json()["id"])
     act(client, "water", case, "resolve", {"resolution": "Fixed"})
-    assert view(client, "water", case).json()["allowed_actions"] == ["rating"]
+    assert view(client, "water", case).json()["allowed_actions"] == ["rating", "dispute"]
     act(client, "water", case, "rating", {"rating": 5})
-    assert view(client, "water", case).json()["allowed_actions"] == []
+    assert view(client, "water", case).json()["allowed_actions"] == ["dispute"]
 
 
 @pytest.mark.anyio

@@ -45,7 +45,7 @@ export default function CasePage() {
       {!found && !error && <p>Loading…</p>}
       {refused && <p role="alert">{refused}</p>}
       {found && <Details found={found} />}
-      {found && <Actions key={found.status} found={found} act={act} />}
+      {found && <Actions key={`${found.status} ${found.department}`} found={found} act={act} />}
     </main>
   );
 }
@@ -58,9 +58,10 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
   const allowed =
     "allowed_actions" in found
       ? found.allowed_actions
-      : found.status === "resolved" && !found.my_rating
-        ? ["rating"]
-        : [];
+      : [
+          ...(found.status === "resolved" && !found.my_rating ? ["rating"] : []),
+          ...(found.can_dispute ? ["dispute"] : []),
+        ];
 
   async function run(action: string, body?: object) {
     setBusy(true);
@@ -103,6 +104,32 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
           <button disabled={busy}>Send answer</button>
         </form>
       )}
+      {"priority" in found && allowed.includes("priority") && (
+        <form onSubmit={send("priority")}>
+          <label>
+            Priority
+            <select name="priority" key={found.priority} defaultValue={found.priority}>
+              {["critical", "high", "medium", "low"].map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button disabled={busy}>Change priority</button>
+        </form>
+      )}
+      {allowed.includes("reassign") && <Reassign current={found.department} busy={busy} onSubmit={send("reassign")} />}
+      {allowed.includes("dispute") && (
+        <form onSubmit={send("dispute")}>
+          <h2>Not fixed?</h2>
+          <label>
+            Say what is still wrong. The case reopens, once.
+            <textarea name="reason" required minLength={3} maxLength={1000} rows={3} />
+          </label>
+          <button disabled={busy}>Dispute the resolution</button>
+        </form>
+      )}
       {allowed.includes("rating") && (
         <form onSubmit={send("rating")}>
           <h2>Rate the outcome</h2>
@@ -130,6 +157,36 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
   );
 }
 
+function Reassign(props: { current: string; busy: boolean; onSubmit: (e: FormEvent<HTMLFormElement>) => void }) {
+  const { auth } = useSession();
+  const [departments, setDepartments] = useState<string[]>([]);
+
+  useEffect(() => {
+    api<{ items: string[] }>(auth, "/v1/departments")
+      .then((body) => setDepartments(body.items))
+      .catch(() => setDepartments([]));
+  }, [auth]);
+
+  return (
+    <form onSubmit={props.onSubmit}>
+      <label>
+        Department
+        <select name="department" required defaultValue="">
+          <option value="" disabled>
+            Move to…
+          </option>
+          {departments
+            .filter((name) => name !== props.current)
+            .map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+        </select>
+      </label>
+      <button disabled={props.busy}>Reassign</button>
+    </form>
+  );
+}
+
 function Details({ found }: { found: CitizenCase | StaffCase }) {
   const staff = "reports" in found ? found : null;
   return (
@@ -144,6 +201,13 @@ function Details({ found }: { found: CitizenCase | StaffCase }) {
           {staff.priority} priority · due {when(staff.deadline_at)}
           {staff.overdue && <strong> · overdue</strong>} · {staff.report_count} report(s)
         </p>
+      )}
+      {staff?.dispute && (
+        <>
+          <h2>Disputed</h2>
+          <p className="text">{staff.dispute.reason}</p>
+          <small>{when(staff.dispute.created_at)}</small>
+        </>
       )}
       {found.resolution && (
         <>

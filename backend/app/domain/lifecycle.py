@@ -2,8 +2,9 @@
 
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import datetime
 
-from app.domain.cases import Case, Status
+from app.domain.cases import Case, CaseType, Status, can_dispute
 from app.domain.policy import Action, User, can
 
 
@@ -27,14 +28,29 @@ TRANSITIONS = (START, RESOLVE, APPROVE)
 
 
 def allowed_actions(
-    user: User, case: Case, reporter_uids: Collection[str], *, rated: bool
+    user: User,
+    case: Case,
+    reporter_uids: Collection[str],
+    *,
+    rated: bool,
+    disputed: bool,
+    now: datetime,
 ) -> list[str]:
     names = [
         t.name
         for t in TRANSITIONS
         if case.status in t.from_statuses and can(user, t.action, department=case.department)
     ]
-    may_rate = can(user, Action.RATE, reporter_uids=reporter_uids)
-    if case.status is Status.RESOLVED and may_rate and not rated:
-        names.append("rating")
+    unresolved = case.status is not Status.RESOLVED
+    if unresolved and case.type is CaseType.PROBLEM:
+        if can(user, Action.SET_PRIORITY, department=case.department):
+            names.append("priority")
+    if unresolved and can(user, Action.REASSIGN, department=case.department):
+        names.append("reassign")
+    if case.status is Status.RESOLVED and not rated:
+        if can(user, Action.RATE, reporter_uids=reporter_uids):
+            names.append("rating")
+    if can_dispute(case, disputed=disputed, now=now):
+        if can(user, Action.DISPUTE, reporter_uids=reporter_uids):
+            names.append("dispute")
     return names

@@ -44,6 +44,7 @@ PRIORITY_DEADLINE = {
     Priority.LOW: timedelta(hours=72),
 }
 QUESTION_DEADLINE = timedelta(hours=48)
+DISPUTE_WINDOW = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,8 @@ class Case:
     draft_citations: Any
     resolution: str | None
     created_at: datetime
+    clock_started_at: datetime  # creation, or the dispute: deadlines count from here
+    resolved_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -86,6 +89,12 @@ class Report:
 class Rating:
     rating: int
     comment: str | None
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class Dispute:
+    reason: str
     created_at: datetime
 
 
@@ -134,6 +143,22 @@ def initial_deadline(case_type: CaseType, created_at: datetime) -> datetime:
     if case_type is CaseType.QUESTION:
         return created_at + QUESTION_DEADLINE
     return created_at + PRIORITY_DEADLINE[Priority.MEDIUM]
+
+
+def deadline_for(priority: Priority, clock_started_at: datetime) -> datetime:
+    """Problem cases only; a question's deadline does not depend on priority."""
+    return clock_started_at + PRIORITY_DEADLINE[priority]
+
+
+def can_dispute(case: Case, *, disputed: bool, now: datetime) -> bool:
+    """Whether the case itself still takes a dispute; who may send one is the policy's question."""
+    return (
+        case.type is CaseType.PROBLEM
+        and case.status is Status.RESOLVED
+        and not disputed
+        and case.resolved_at is not None
+        and now - case.resolved_at <= DISPUTE_WINDOW
+    )
 
 
 def is_overdue(case: Case, now: datetime) -> bool:

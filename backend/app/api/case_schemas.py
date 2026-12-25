@@ -31,6 +31,13 @@ def _department(value: str) -> str:
     return value
 
 
+def _assignable(value: str) -> str:
+    """A case cannot be moved back to Unassigned."""
+    if value not in DEPARTMENTS:
+        raise ValueError("unknown department")
+    return value
+
+
 class SubmitRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -89,6 +96,28 @@ class RatingRequest(BaseModel):
     ) = None
 
 
+class PriorityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    priority: Priority
+
+
+class ReassignRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    department: Annotated[str, AfterValidator(_assignable)]
+
+
+class DisputeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=3, max_length=1000),
+        AfterValidator(_storable),
+    ]
+
+
 class OwnReport(BaseModel):
     description: str
     latitude: float | None
@@ -125,7 +154,7 @@ class CitizenCase(BaseModel):
     resolution: str | None
     my_reports: list[OwnReport]
     my_rating: Rating | None
-    can_dispute: bool = False  # disputes arrive with milestone 4
+    can_dispute: bool
 
 
 class SubmittedCase(CitizenCase):
@@ -150,7 +179,7 @@ class StaffCase(BaseModel):
     draft_answer: str | None
     draft_citations: Any
     events: list[CaseEvent]
-    dispute: Dispute | None = None  # milestone 4
+    dispute: Dispute | None
     allowed_actions: list[str]
 
 
