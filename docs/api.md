@@ -143,7 +143,7 @@ Document: `{id, filename, status, attempts, error, size_bytes, replaces_id, crea
 Built today: `/healthz`, the Session routes above, and `POST /cases`, `GET /cases` and
 `GET /cases/{id}`, and the start, resolve, approve, priority, reassign, dispute and rating actions.
 Until its milestone adds splitting, `merged` is `false` and `allowed_actions` never lists `split`.
-Of the admin document routes, upload, list and retire are built; the preview (`GET /admin/documents/{id}`)
-and retry arrive with A3, so uploads stay `queued`. An upload without a `Content-Length` is 400.
+The admin document routes are built. An upload without a `Content-Length` is 400. Uploads stay
+`queued` until the worker runs with AI on.
 `API_DOCS_ENABLED=true` serves `/docs` on the
 API port for local work.

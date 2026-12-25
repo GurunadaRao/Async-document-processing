@@ -1,5 +1,6 @@
 """SQL for documents. The conditions match `docs/db/queries.sql`."""
 
+import builtins
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -11,7 +12,7 @@ from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.domain.cases import Position
-from app.domain.documents import Document, DocumentStatus, NewDocument
+from app.domain.documents import Document, DocumentStatus, NewDocument, StoredPassage
 from app.domain.errors import DatabaseUnavailable, DuplicateDocument
 
 _COLUMNS = "id, filename, status, attempts, error, size_bytes, replaces_id, created_at"
@@ -84,6 +85,27 @@ class SqlDocumentRepository:
             params,
         )
         return [_document(row) for row in found]
+
+    async def passages(self, document_id: UUID) -> builtins.list[StoredPassage]:
+        found = await self._all(
+            "SELECT position, page, text FROM chunks WHERE document_id = :id ORDER BY position",
+            {"id": document_id},
+        )
+        return [StoredPassage(**row) for row in found]
+
+    async def retry(self, document_id: UUID, now: datetime) -> bool:
+        try:
+            found = await self._all(
+                "UPDATE documents SET status = 'queued', attempts = 0, error = NULL, "
+                "retry_after = :now, updated_at = :now "
+                "WHERE id = :id AND status = 'failed' RETURNING id",
+                {"id": document_id, "now": now},
+            )
+        except IntegrityError as exc:
+            if any(name in str(exc.orig) for name in _LIVE_INDEXES):
+                raise DuplicateDocument from exc
+            raise
+        return bool(found)
 
     async def retire(self, document_id: UUID, now: datetime) -> bool:
         found = await self._all(

@@ -5,7 +5,7 @@ deadline, admins maintain a pool of official documents.
 
 **Today:** Google sign-in, access rules, the role command, and submitting, viewing, starting, resolving, answering, rating and disputing cases, changing
 priority, reassigning departments and signing out idle staff. Admins upload, replace and retire
-documents; nothing reads them yet.
+documents, and a worker reads them into searchable passages. Search itself is not built yet.
 
 ## Setup
 
@@ -42,6 +42,13 @@ Terminal 2:
 cd frontend
 npm ci
 npm run dev        # http://localhost:3000
+```
+
+Terminal 3, to read uploaded documents (needs `GEMINI_API_KEY`; only public documents):
+
+```bash
+cd backend
+uv run python -m app.worker
 ```
 
 Give a role, from `backend/`, to a user who has signed in once:

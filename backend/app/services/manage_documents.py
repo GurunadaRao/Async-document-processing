@@ -1,5 +1,6 @@
 """Use cases: upload, list and retire official documents. The route has checked the policy."""
 
+import builtins
 import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from app.domain.documents import (
     MAX_NAME,
     Document,
     NewDocument,
+    StoredPassage,
     clean_filename,
     content_type_of,
 )
@@ -66,6 +68,25 @@ class ManageDocuments:
         items = rows[:limit]
         more = len(rows) > limit
         return DocumentPage(items, Position(items[-1].created_at, items[-1].id) if more else None)
+
+    async def preview(self, document_id: UUID) -> tuple[Document, builtins.list[StoredPassage]]:
+        async with self._store.transaction() as repo:
+            document = await repo.get(document_id)
+            if document is None:
+                raise DocumentNotFound
+            return document, await repo.passages(document_id)
+
+    async def retry(self, user: User, document_id: UUID) -> Document:
+        async with self._store.transaction() as repo:
+            now = self._clock()
+            retried = await repo.retry(document_id, now)
+            document = await repo.get(document_id)
+            if document is None:
+                raise DocumentNotFound
+            if not retried:
+                raise DocumentState
+            await repo.add_event(document_id, user.uid, "retried", now)
+            return document
 
     async def retire(self, user: User, document_id: UUID) -> Document:
         async with self._store.transaction() as repo:

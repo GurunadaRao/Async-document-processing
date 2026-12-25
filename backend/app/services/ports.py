@@ -1,5 +1,6 @@
 """What the case services need from storage. `adapters/case_repo.py` provides it."""
 
+import builtins
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
 from typing import Protocol
@@ -17,7 +18,8 @@ from app.domain.cases import (
     Report,
     Status,
 )
-from app.domain.documents import Document, NewDocument
+from app.domain.documents import Claim, Document, NewDocument, StoredPassage
+from app.domain.ingestion import Page, Passage
 from app.domain.policy import Scope
 
 
@@ -119,6 +121,11 @@ class DocumentRepository(Protocol):
 
     async def get(self, document_id: UUID) -> Document | None: ...
     async def list(self, after: Position | None, limit: int) -> list[Document]: ...
+    async def passages(self, document_id: UUID) -> builtins.list[StoredPassage]: ...
+    async def retry(self, document_id: UUID, now: datetime) -> bool:
+        """False unless failed. Raises DuplicateDocument if the file is live again."""
+        ...
+
     async def retire(self, document_id: UUID, now: datetime) -> bool:
         """False if it is already retired."""
         ...
@@ -130,3 +137,50 @@ class DocumentRepository(Protocol):
 
 class DocumentStore(Protocol):
     def transaction(self) -> AbstractAsyncContextManager[DocumentRepository]: ...
+
+
+class IngestionRepository(Protocol):
+    """Each method that takes a claim does nothing once the claim is no longer current."""
+
+    async def fail_exhausted(self, now: datetime) -> None: ...
+    async def claim(self, now: datetime, lease_until: datetime) -> Claim | None: ...
+    async def content(self, document_id: UUID) -> bytes: ...
+    async def renew(self, claim: Claim, lease_until: datetime) -> bool: ...
+    async def release(self, claim: Claim, retry_after: datetime, now: datetime) -> None:
+        """Back to the queue without using up the attempt."""
+        ...
+
+    async def fail_attempt(
+        self, claim: Claim, error: str, retry_after: datetime, now: datetime
+    ) -> None:
+        """Back to the queue, or failed if this was the third attempt."""
+        ...
+
+    async def publish(
+        self,
+        claim: Claim,
+        passages: list[Passage],
+        vectors: list[list[float]],
+        model: str,
+        now: datetime,
+    ) -> bool:
+        """Mark ready, save the passages and retire what this replaces, all or nothing."""
+        ...
+
+
+class IngestionStore(Protocol):
+    def transaction(self) -> AbstractAsyncContextManager[IngestionRepository]: ...
+
+
+class Parser(Protocol):
+    async def parse(self, content: bytes, content_type: str) -> list[Page]:
+        """Raises UnreadableDocument."""
+        ...
+
+
+class Embedder(Protocol):
+    model: str
+
+    async def embed_passages(self, title: str, texts: list[str]) -> list[list[float]]:
+        """Raises ProviderBusy or ProviderFailed."""
+        ...

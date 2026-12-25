@@ -62,3 +62,20 @@ def clean_filename(name: str) -> str:
     """The last path part, without control characters. Empty if nothing usable is left."""
     last = name.replace("\\", "/").rsplit("/", 1)[-1]
     return "".join(c for c in last if c.isprintable()).strip()
+
+
+@dataclass(frozen=True)
+class Claim:
+    """One attempt at ingesting one document. A later attempt has a higher number."""
+
+    document_id: UUID
+    attempt: int
+    filename: str
+    content_type: str
+
+
+@dataclass(frozen=True)
+class StoredPassage:
+    position: int
+    page: int | None
+    text: str

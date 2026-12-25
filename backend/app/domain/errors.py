@@ -116,3 +116,23 @@ class BadUpload(DomainError):
 class InvalidFilename(DomainError):
     code = "validation_failed"
     message = "the file name must be 1 to 255 characters"
+
+
+class UnreadableDocument(DomainError):
+    """The message is stored on the document for the admin, so it never holds internal detail."""
+
+    message = "the file could not be read"
+
+    def __init__(self, message: str | None = None) -> None:
+        self.message = message or self.message
+        super().__init__(self.message)
+
+
+class ProviderBusy(DomainError):
+    """The AI provider is rate limiting or overloaded. Not the document's fault."""
+
+    message = "the AI provider is busy"
+
+
+class ProviderFailed(DomainError):
+    message = "the AI provider refused the request"

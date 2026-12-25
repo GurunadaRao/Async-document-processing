@@ -17,6 +17,7 @@ type Item = {
   created_at: string;
 };
 type Page = { items: Item[]; next_cursor: string | null };
+type Passage = { position: number; page: number | null; text: string };
 
 const LABEL: Record<Status, string> = {
   queued: "Waiting to be read",
@@ -99,10 +100,10 @@ function DocumentList({ onChange }: { onChange: () => void }) {
       .catch((e: Error) => setError(e.message));
   }, [auth, cursor]);
 
-  async function retire(id: string) {
+  async function change(id: string, action: "retire" | "retry") {
     setError("");
     try {
-      await api(auth, `/v1/admin/documents/${encodeURIComponent(id)}/retire`, { method: "POST" });
+      await api(auth, `/v1/admin/documents/${encodeURIComponent(id)}/${action}`, { method: "POST" });
       onChange();
     } catch (e) {
       setError((e as Error).message);
@@ -126,7 +127,9 @@ function DocumentList({ onChange }: { onChange: () => void }) {
             {size(item.size_bytes)} · {when(item.created_at)}
             {item.replaces_id && <> · replaces {names.get(item.replaces_id) ?? "an older document"}</>}
             {item.error && <> · {item.error}</>}
-            {item.status !== "retired" && <Retire onConfirm={() => retire(item.id)} />}
+            {item.status === "ready" && <Preview id={item.id} />}
+            {item.status === "failed" && <button onClick={() => change(item.id, "retry")}>Try again</button>}
+            {item.status !== "retired" && <Retire onConfirm={() => change(item.id, "retire")} />}
             {item.status === "ready" && (
               <Upload
                 label="Newer version. This one stays live until the new one has been read."
@@ -140,6 +143,38 @@ function DocumentList({ onChange }: { onChange: () => void }) {
       </ul>
       {next && <button onClick={() => setCursor(next)}>More</button>}
     </>
+  );
+}
+
+/** The text as search sees it, fetched only when asked for. */
+function Preview({ id }: { id: string }) {
+  const { auth } = useSession();
+  const [passages, setPassages] = useState<Passage[] | null>(null);
+  const [error, setError] = useState("");
+
+  function show() {
+    setError("");
+    api<{ passages: Passage[] }>(auth, `/v1/admin/documents/${encodeURIComponent(id)}`)
+      .then((body) => setPassages(body.passages))
+      .catch((e: Error) => setError(e.message));
+  }
+
+  return (
+    <div>
+      <button onClick={() => (passages ? setPassages(null) : show())}>
+        {passages ? "Hide text" : "Show text"}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      {passages?.map((passage) => (
+        <article key={passage.position}>
+          <small>
+            Passage {passage.position + 1}
+            {passage.page !== null && ` · page ${passage.page}`}
+          </small>
+          <p className="text">{passage.text}</p>
+        </article>
+      ))}
+    </div>
   );
 }
 

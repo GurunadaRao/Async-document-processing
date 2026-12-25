@@ -84,6 +84,29 @@ async def list_documents(
     )
 
 
+class PassageBody(BaseModel):
+    position: int
+    page: int | None
+    text: str
+
+
+class DocumentPreview(DocumentBody):
+    passages: list[PassageBody]
+
+
+@router.get("/{document_id}")
+async def preview(document_id: UUID, user: Reader, documents: Documents) -> DocumentPreview:
+    document, passages = await documents.preview(document_id)
+    return DocumentPreview(
+        **asdict(document), passages=[PassageBody(**asdict(p)) for p in passages]
+    )
+
+
+@router.post("/{document_id}/retry")
+async def retry(document_id: UUID, user: Writer, documents: Documents) -> DocumentBody:
+    return _body(await documents.retry(user, document_id))
+
+
 @router.post("/{document_id}/retire")
 async def retire(document_id: UUID, user: Writer, documents: Documents) -> DocumentBody:
     return _body(await documents.retire(user, document_id))
