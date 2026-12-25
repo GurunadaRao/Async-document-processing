@@ -14,14 +14,16 @@ The demo target is one laptop on `localhost`. Public hosting is optional.
 | 3 | Submit, list and view cases | a citizen sees only their own; a "Not sure" case is visible only to its reporter and the commissioner; an officer sees their department and their own reports; hidden fields absent; 11th report in an hour refused | 2 | done; walkthrough on the Auth emulator |
 | 4a | Start, resolve, answer by hand, rate | these transitions tested. **First demo** | 3 | done; walkthrough on the Auth emulator |
 | A1 | `admin` role, authenticator enrolment and sign-in, second-factor guard for `admin`, `dept_head`, `commissioner` | on a test-only route: admin without a code 403, with a code 200, non-admin 403, write with a sign-in over 1 hour old 403; head and commissioner without a code 403 | 2, Identity Platform | guard and screens built; screens tried with faked TOTP replies; a real code still to try |
-| 4 | Change priority, reassign, dispute, idle sign-out | every transition in spec section 4 has a test, including dispute limits and a rating sent during a dispute | 4a, A1 | |
+| 4 | Change priority, reassign, dispute, idle sign-out | every transition in spec section 4 has a test, including dispute limits and a rating sent during a dispute | 4a, A1 | done; walkthrough on the Auth emulator, commissioner second factor faked |
 | A2 | Upload, list, retire, replace | type, size, duplicate and replacement rules tested; a maximum-size file uploads through the frontend | A1 | |
 | A3 | Ingestion worker and preview; `AI_ENABLED`; redaction of phones and emails | a crash, a failure and a rate limit leave nothing searchable; reclaim, backoff and attempt limit tested | A2, Gemini key | |
 | A4 | Officer sees cited passages | with the real model, a known question returns the expected passage; retired documents never do. **Second demo** | A3, 4a, Gemini key | |
 | 4b | Notifications: website list, then FCM push; `app/worker.py` push loop (A3's ingestion runs beside it) | each event in spec section 6 reaches the right users once in the list; a rejected token is removed; a push arrives in a real browser | 4 | |
-| 6 | Escalation | both levels and their notifications tested against a fixed clock; a second run changes nothing | 4b | |
+| 6 | At-risk prediction and escalation | each at-risk rule, both levels and their notifications tested against a fixed clock; a second run changes nothing | 4b | |
 | 7a | AI drafts for questions | design first: when the worker drafts, and the API for it. No draft visible to a citizen before approval; a draft citing a retired document is refused | A4 | |
 | 7b | Duplicate merging and split | design first: similarity measure and threshold, stored report embeddings, boost and split queries, locking. Boundaries tested | 4, A3 | |
+| 7c | Triage agent: classify, retrieve, score, route, draft | design first: queue, stored result, routing and staff screens. Score boundaries tested; bad model output, AI off and a person's earlier change leave the case as it was. **Third demo** | 7a, 7b, Gemini key | |
+| 7d | Precedent notes and indexing | design first: storage and routes. Only a confirmed note is searchable; a dispute or retirement removes it; no report text is copied | A4, 4 | |
 | 8a | Photos | design first: storage, routes, limits. Type, size and metadata removal tested | 3 | |
 | 8b | Hardening | script CSP with nonces; upload still works; one full run from citizen to commissioner | all | |
 | 5 | Public demo hosting (optional) | the 4a walkthrough works over HTTPS; the domain is authorised in Firebase | 4a | |
@@ -65,17 +67,20 @@ database.
 ## If time runs out, cut in this order
 
 1. 5 public hosting.
-2. 7b duplicate merging.
-3. 8a photos.
-4. 8b hardening (the rules in `AGENTS.md` still apply).
-5. 7a AI drafts.
-6. 6 escalation.
+2. 8a photos.
+3. 8b hardening (the rules in `AGENTS.md` still apply).
+4. Browser push in 4b; keep the website list.
+
+Everything else is promised by the project abstract. If these cuts are not enough, ask the owner.
+`database.md`, `db/schema.sql` and `api.md` are extended when a "design first" milestone is
+designed.
 
 ## Open questions for the owner
 
 | Question | Affects |
 |:--|:--|
 | Due date and team size | how far down the cut list to plan |
+| Will the guide accept rule-based prediction, not a trained model? | 6 |
 | Gemini API key, added to `.env` by the owner | 0, A3 |
 | Upgrade Firebase to Identity Platform and enable TOTP | 0, A1 |
 | Real department names and ward list | nothing yet; placeholders are used |

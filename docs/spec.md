@@ -8,7 +8,9 @@ until they say otherwise.
 A college project, designed for a whole municipality and run on a small scale.
 
 Citizens of one municipality report problems and ask questions. Officers act on them against a
-deadline. Admins maintain a pool of official documents that helps officers answer.
+deadline. Admins maintain a pool of official documents that helps officers answer. An AI agent
+triages new cases, duplicates are clustered, and cases likely to miss their deadline are escalated
+early.
 
 Words used here: a **case** is one issue; a **report** is one citizen's submission to a case;
 an **SOP** is an official operating procedure; a **live document** is one that search can use.
@@ -25,6 +27,7 @@ an **SOP** is an official operating procedure; a **live document** is one that s
 | Start, change priority **(proposed)** | | | department | department | all | |
 | Reassign department **(proposed)** | | | | | all | |
 | Split a wrongly merged report **(proposed)** | | | | | all | |
+| Add a precedent note **(proposed)** | | department | department | department | all | |
 | Rate a resolved case | own | own | own | own | own | own |
 | Dispute a resolution | own | own | own | own | own | own |
 | Manage documents | | | | | | yes |
@@ -46,9 +49,31 @@ Ward is free text of 1 to 64 characters until the owner supplies a list **(propo
 
 A report has: description (3 to 4000 characters), department category, type (`problem` or
 `question`), ward, optional coordinates and, from milestone 8, a photo. The citizen picks the
-category and type **(proposed)**; automatic triage may replace this later.
+category and type **(proposed)**; triage (below) checks them.
 
 Each user may submit 10 reports in any 60 minutes **(proposed)**; the next is refused with 429. Tracking ID: `CMP-YYYYMMDD-XXXXXX`.
+
+### Triage
+
+After a case is submitted, an AI agent triages it in fixed steps. Submitting never waits for it.
+
+1. **Classify:** the department, whether it is routine (answerable from the documents) or needs
+   work on site, and the urgency of the wording: low, medium, high or critical.
+2. **Retrieve:** passages from the knowledge pool, including precedents.
+3. **Score severity** (below) and set the priority from it.
+4. **Route:** an `Unassigned` case goes to the suggested department **(proposed)**. A department the
+   citizen chose is kept; a different suggestion is shown to staff, and the commissioner decides.
+5. **Draft:** for a question, or a problem judged routine, a cited draft for staff. A problem stays
+   a problem; an officer may use the draft in the resolution note.
+
+Severity is urgency points (low 10, medium 35, high 60, critical 85), plus 25 from 5 distinct
+reporters **(proposed)**. Priority is `critical` from 75, `high` from 50, `medium` from 25, else
+`low`. Question cases keep their own deadline.
+
+Triage never changes a resolved case, or a priority or department that a person has set. A
+suggestion it cannot support is discarded. If AI is off or fails, the case stays as submitted and
+officers work it by hand. Staff see the result, score and reasons; citizens see only the effect on
+department, priority and deadline. Every change triage makes is recorded as the system's.
 
 ## 4. Case lifecycle
 
@@ -75,7 +100,7 @@ Priority and deadline, in wall-clock time from creation:
 | medium (default) | 48 h |
 | low | 72 h |
 
-Until automatic triage exists every case is `medium`. Anyone who may resolve may change the priority
+A case starts `medium` and triage may change it. Anyone who may resolve may change the priority
 of an unresolved problem case, which recalculates the deadline from the start of its clock
 (creation, or the dispute) **(proposed)**. A
 question's deadline does not depend on priority.
@@ -90,9 +115,21 @@ existing ratings are cleared so reporters rate the final fix. Questions cannot b
 
 ## 5. Escalation
 
-Level 1 (department head) 60 minutes before the deadline; level 2 (commissioner) 60 minutes after
-it **(proposed)**. Applies to unresolved problem cases. Each level happens once. Escalated and
-overdue cases are marked in officer lists.
+Level 1 (department head) when a case becomes at risk, and no later than 60 minutes before the
+deadline; level 2 (commissioner) 60 minutes after it **(proposed)**. Applies to unresolved problem
+cases. Each level happens once. At-risk, escalated and overdue cases are marked in officer lists.
+
+### At risk
+
+The prediction that a case will miss its deadline. It is a fixed rule, not a trained model, because
+there is no history to learn from. An unresolved problem case that is not yet overdue is at risk
+when **(proposed)**:
+
+- a quarter or less of its time remains; or
+- half or less remains, and it is not started or its department has 10 or more unresolved problem
+  cases.
+
+Citizens do not see it.
 
 ## 6. Closing
 
@@ -115,10 +152,14 @@ Where there is no department head, including `Unassigned` cases, the commissione
 
 ## 7. Duplicate reports
 
-A new report joins an unresolved case of the same department when it is within 250 m (same ward if
+A new report joins an unresolved case of the same department and type **(proposed)** when it is within 250 m (same ward if
 either lacks coordinates) and means the same thing. From 5 distinct reporters the priority rises
-one level, once; a deadline only ever gets shorter. A commissioner can split a wrongly merged
+one level, once, through the severity score (section 3), with or without AI; an automatic change
+only ever shortens a deadline. A commissioner can split a wrongly merged
 report into its own case **(proposed)**.
+
+The comparison happens during submission, so the citizen gets the right tracking ID at once. If AI
+is off or does not answer within 3 seconds, the report gets its own case **(proposed)**.
 
 ## 8. Knowledge pool
 
@@ -128,8 +169,21 @@ report into its own case **(proposed)**.
   appears in search.
 - The same file cannot be live or queued twice.
 - Officers see relevant passages with the source document on the case page.
-- For questions, AI may draft an answer with citations. **No AI text reaches a citizen until an
+- AI may draft an answer with citations (section 3). **No AI text reaches a citizen until an
   officer approves it.** A draft citing a retired document must be checked again before approval.
+
+### Precedents
+
+How past resolutions improve later ones, without retraining a model.
+
+- On a resolved case, an officer may write a precedent note of 20 to 4000 characters
+  **(proposed)**: the problem and the fix in general terms. Problems: an officer who may resolve.
+  Questions: one who may approve.
+- The note is a separate text, never a copy of a report or filled in from one. The officer confirms
+  that it names no person, address or contact detail before it is indexed.
+- It joins the knowledge pool under its department, and is shown as a precedent, not an SOP.
+- A dispute retires the case's precedent. An admin may retire any precedent.
+- Citizens do not see precedents.
 
 ## 9. Privacy and security
 
@@ -144,12 +198,13 @@ report into its own case **(proposed)**.
   without activity.
 - Every role change records who made it, for whom, and when.
 - Phone numbers and email addresses are removed from text before it goes to an AI provider.
-  Citizen text never enters the knowledge pool.
+  Citizen text never enters the knowledge pool; a precedent note is the officer's own wording.
 - Photos are stripped of location metadata.
-- The free AI service may keep and human-review what it receives. Only public documents go to it,
-  and complaints and questions used with it are made-up demonstration data. AI can be switched
-  off; cases then work without it and new documents wait in the queue.
+- The free AI service may keep and human-review what it receives. Only public documents and
+  confirmed precedent notes go to it from the knowledge pool, and complaints and questions used
+  with it are made-up demonstration data. AI can be switched off; cases then work without it and
+  new documents and precedents wait in the queue.
 
 ## 10. Not in the first version
 
-Sign-in without a Google account, several municipalities, mobile apps, email or SMS, OCR of scanned documents.
+Sign-in without a Google account, several municipalities, mobile apps, email or SMS, OCR of scanned documents, a trained prediction model.

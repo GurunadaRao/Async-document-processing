@@ -2,13 +2,15 @@
 
 Architecture: how it is built. Behaviour is in [spec.md](spec.md). Parts not yet built are planned.
 Data: [database.md](database.md). Routes: [api.md](api.md).
+Entities and lifecycles: [entities.md](entities.md).
 
 ## 1. Stack and structure
 
 Next.js frontend; FastAPI backend; Firebase Auth; PostgreSQL with pgvector (milestone 2);
 SQLAlchemy async, asyncpg and Alembic. One API process, one ingestion worker, one scheduled
 command. Firebase Cloud Messaging for push. Google Gemini (free tier) for AI. No message broker,
-search engine, graph store or object store. The worker ingests documents and sends pushes.
+search engine, graph store or object store. The worker ingests documents, triages cases and sends
+pushes.
 
 ```mermaid
 flowchart LR
@@ -215,6 +217,19 @@ retried later and never blocks a case.
 Document and complaint text is data, never instructions. The model gets no tools. Its output is
 validated against fixed values, and set a spending limit with the provider before enabling it.
 
+### Triage agent
+
+Planned (milestone 7c). The agent is a fixed sequence run by `services/`, not a model choosing its
+own steps: classify (LLM), retrieve (embedder and search), score (`domain/`), route, draft (LLM).
+The model gets no tools and writes nothing: code checks each reply against fixed values and applies
+it with the same conditional updates and events as a person's action, actor `system:triage`. A
+citation must name a passage that was retrieved. Complaint text is redacted first. The worker runs
+it from a queue in the database, written in the submit transaction, with the same lease and retry
+rules as ingestion.
+
+Severity and the at-risk rule (spec section 5) are pure functions in `domain/`. Lists and the
+escalation command use the same at-risk function.
+
 ## 9. Scheduling
 
 `python -m app.escalate` runs every 5 minutes from the host's scheduler (by hand on a laptop). It updates a case only
@@ -243,3 +258,11 @@ successful run.
 | The browser can use the Auth emulator, by the same guard as the API | screens can be tried without real accounts or keys |
 | Local database address is `127.0.0.1`, not `localhost` | on Windows `localhost` tries IPv6 first and each new connection waits |
 | `VMAX_DATABASE_URL`, local port 5433 | an old `.env` names a remote server in `DATABASE_URL`; port 5432 was in use |
+| Triage, clustering, escalation and precedents are all required (owner) | the project abstract promises them |
+| Officers approve AI text before a citizen sees it (owner) | a wrong AI answer must not reach a citizen as official |
+| The agent is a fixed pipeline without tools | predictable, testable, and complaint text cannot steer it into actions |
+| At-risk prediction is a fixed rule (owner) | no real history to train a model on |
+| Precedents are separate officer-written notes (owner) | past fixes are reused without citizen text entering the pool |
+| Duplicates are matched during submission, with a time limit | no merged-case state and no tracking ID that changes later |
+| At risk, overdue and severity are worked out, not stored | nothing to keep in step |
+| A precedent has its own table, not a `documents` row | it has no file, and one passage |
