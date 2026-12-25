@@ -1,7 +1,7 @@
 """Use cases: list cases and open one. The policy module decides what the caller gets."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from uuid import UUID
 
@@ -14,6 +14,7 @@ from app.domain.cases import (
     Rating,
     Report,
     Status,
+    is_at_risk,
     is_overdue,
 )
 from app.domain.errors import CaseNotFound
@@ -34,12 +35,40 @@ class CaseDetail:
     allowed_actions: list[str]
     dispute: Dispute | None  # the reason is for the staff view only
     caller_uid: str
+    at_risk: bool  # staff view only
 
 
 @dataclass(frozen=True)
 class Page:
     items: list[ListedCase]
     next: Position | None
+
+
+async def _at_risk(repo: CaseRepository, case: Case, now: datetime) -> bool:
+    counts = await repo.open_problem_counts()
+    return is_at_risk(
+        case.type,
+        case.status,
+        case.clock_started_at,
+        case.deadline_at,
+        counts.get(case.department, 0),
+        now,
+    )
+
+
+def _marked(row: ListedCase, counts: dict[str, int], now: datetime) -> ListedCase:
+    if not row.in_scope:
+        return row
+    assert row.clock_started_at is not None and row.deadline_at is not None
+    risk = is_at_risk(
+        row.type,
+        row.status,
+        row.clock_started_at,
+        row.deadline_at,
+        counts.get(row.department, 0),
+        now,
+    )
+    return replace(row, at_risk=risk)
 
 
 async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: datetime) -> CaseDetail:
@@ -77,6 +106,7 @@ async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: date
         ),
         dispute=dispute,
         caller_uid=user.uid,
+        at_risk=view is View.STAFF and await _at_risk(repo, case, now),
     )
 
 
@@ -93,14 +123,16 @@ class ReadCases:
         self, user: User, *, status: Status | None, after: Position | None, limit: int
     ) -> Page:
         async with self._store.transaction() as repo:
+            now = self._clock()
             found = await repo.list_cases(
                 user.uid,
                 case_scope(user),
                 status=status,
                 after=after,
                 limit=limit + 1,  # one extra shows whether another page exists
-                now=self._clock(),
+                now=now,
             )
-        items = found[:limit]
+            counts = await repo.open_problem_counts()
+        items = [_marked(row, counts, now) for row in found[:limit]]
         more = len(found) > limit
         return Page(items, Position(items[-1].created_at, items[-1].id) if more else None)

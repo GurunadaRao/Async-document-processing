@@ -38,7 +38,7 @@ PEOPLE = {
     "admin": ("admin", None),
 }
 STAFF_ONLY = {
-    "priority", "deadline_at", "overdue", "escalation_level", "report_count", "reports",
+    "priority", "deadline_at", "overdue", "at_risk", "escalation_level", "report_count", "reports",
     "events", "draft_answer", "draft_citations", "dispute", "allowed_actions",
 }  # fmt: skip
 

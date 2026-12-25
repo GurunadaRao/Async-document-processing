@@ -33,6 +33,7 @@ type StaffFields = {
   priority: string;
   deadline_at: string;
   overdue: boolean;
+  at_risk: boolean;
   escalation_level: number;
   report_count: number;
 };
@@ -50,7 +51,7 @@ export type CitizenCase = Summary & {
 export type StaffCase = Summary &
   StaffFields & {
     reports: Report[];
-    events: { action: string; actor: string; created_at: string }[];
+    events: { action: string; actor: string; detail: { level?: number }; created_at: string }[];
     allowed_actions: string[];
     dispute: { reason: string; created_at: string } | null;
   };

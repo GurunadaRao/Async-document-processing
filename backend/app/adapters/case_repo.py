@@ -27,7 +27,7 @@ from app.domain.cases import (
     Status,
 )
 from app.domain.errors import DatabaseUnavailable
-from app.domain.notifications import AUDIENCE, Kind
+from app.domain.notifications import AUDIENCE, Audience, Kind
 from app.domain.policy import Scope, ScopeKind
 
 _AFTER = """
@@ -62,6 +62,7 @@ SELECT c.id, c.tracking_id, c.type, c.department, c.status, c.ward, c.created_at
        CASE WHEN s.in_scope THEN c.escalation_level END AS escalation_level,
        CASE WHEN s.in_scope THEN c.status <> 'resolved' AND c.deadline_at < :now END AS overdue,
        CASE WHEN s.in_scope THEN n.report_count END AS report_count,
+       CASE WHEN s.in_scope THEN c.clock_started_at END AS clock_started_at,
        left(CASE WHEN s.in_scope THEN n.first_description ELSE o.description END, :excerpt)
            AS excerpt
 FROM cases c
@@ -282,7 +283,7 @@ class SqlCaseRepository:
         actor_uid: str,
         action: str,
         now: datetime,
-        detail: dict[str, str] | None = None,
+        detail: Mapping[str, object] | None = None,
     ) -> None:
         await self._conn.execute(
             text(
@@ -298,8 +299,45 @@ class SqlCaseRepository:
             },
         )
 
-    async def notify(self, case_id: UUID, kind: Kind, now: datetime) -> None:
-        audience = AUDIENCE[kind]
+    async def open_problem_counts(self) -> dict[str, int]:
+        found = await self._all(
+            "SELECT department, count(*) AS open FROM cases "
+            "WHERE type = 'problem' AND status <> 'resolved' GROUP BY department",
+            {},
+        )
+        return {row["department"]: row["open"] for row in found}
+
+    async def escalation_candidates(self) -> list[Case]:
+        found = await self._all(
+            "SELECT id FROM cases WHERE type = 'problem' AND status <> 'resolved' "
+            "AND escalation_level < 2 ORDER BY deadline_at",
+            {},
+        )
+        cases = [await self.get_case(row["id"]) for row in found]
+        return [case for case in cases if case is not None]
+
+    async def escalate(self, case: Case, level: int, now: datetime) -> bool:
+        found = await self._all(
+            "UPDATE cases SET escalation_level = :level, updated_at = :now "
+            "WHERE id = :id AND status <> 'resolved' AND escalation_level = :level - 1 "
+            "AND deadline_at = :seen RETURNING id",
+            {"id": case.id, "level": level, "seen": case.deadline_at, "now": now},
+        )
+        return bool(found)
+
+    async def record_job_run(self, name: str, now: datetime) -> None:
+        await self._conn.execute(
+            text(
+                "INSERT INTO job_runs (name, last_succeeded_at) VALUES (:name, :now) "
+                "ON CONFLICT (name) DO UPDATE SET last_succeeded_at = excluded.last_succeeded_at"
+            ),
+            {"name": name, "now": now},
+        )
+
+    async def notify(
+        self, case_id: UUID, kind: Kind, now: datetime, audience: Audience | None = None
+    ) -> None:
+        audience = audience or AUDIENCE[kind]
         await self._conn.execute(
             text(
                 "INSERT INTO notifications (uid, case_id, kind, created_at, push_after) "
@@ -311,7 +349,9 @@ class SqlCaseRepository:
                 "WHERE CAST(:head AS boolean) AND ("
                 "(s.role = 'dept_head' AND s.department = c.department) "
                 "OR (s.role = 'commissioner' AND NOT EXISTS (SELECT 1 FROM staff h "
-                "WHERE h.role = 'dept_head' AND h.department = c.department)))) AS told"
+                "WHERE h.role = 'dept_head' AND h.department = c.department))) "
+                "UNION SELECT uid FROM staff "
+                "WHERE role = 'commissioner' AND CAST(:commissioner AS boolean)) AS told"
             ),
             {
                 "id": case_id,
@@ -319,6 +359,7 @@ class SqlCaseRepository:
                 "now": now,
                 "reporters": audience.reporters,
                 "head": audience.department_head,
+                "commissioner": audience.commissioner,
             },
         )
 

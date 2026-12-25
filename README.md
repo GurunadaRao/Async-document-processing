@@ -6,6 +6,7 @@ deadline, admins maintain a pool of official documents.
 **Today:** Google sign-in, access rules, the role command, and submitting, viewing, starting, resolving, answering, rating and disputing cases, changing
 priority, reassigning departments and signing out idle staff. Admins upload, replace and retire
 documents, and a worker reads them into searchable passages, and officers see the relevant ones on a case. Users see their notifications on the website.
+At-risk and late cases are marked for officers and escalated by a command.
 
 ## Setup
 
@@ -49,6 +50,14 @@ Terminal 3, to read uploaded documents (needs `GEMINI_API_KEY`; only public docu
 ```bash
 cd backend
 uv run python -m app.worker
+```
+
+Escalate at-risk and late cases. Have the host's scheduler (cron, Task Scheduler) run it every 5
+minutes; on a laptop, run it by hand:
+
+```bash
+cd backend
+uv run python -m app.escalate
 ```
 
 Give a role, from `backend/`, to a user who has signed in once:

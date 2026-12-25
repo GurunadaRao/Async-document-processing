@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { CaseMarks } from "@/components/case-marks";
 import { api } from "@/lib/api";
 import { departmentLabel, STATUS_LABEL, when, type CitizenCase, type Report, type StaffCase } from "@/lib/cases";
 import { useSession } from "@/lib/session";
@@ -244,7 +245,8 @@ function Details({ found }: { found: CitizenCase | StaffCase }) {
       {staff && (
         <p>
           {staff.priority} priority · due {when(staff.deadline_at)}
-          {staff.overdue && <strong> · overdue</strong>} · {staff.report_count} report(s)
+          <CaseMarks atRisk={staff.at_risk} overdue={staff.overdue} level={staff.escalation_level} /> ·{" "}
+          {staff.report_count} report(s)
         </p>
       )}
       {staff?.dispute && (
@@ -282,7 +284,8 @@ function Details({ found }: { found: CitizenCase | StaffCase }) {
           <ul>
             {staff.events.map((event, index) => (
               <li key={index}>
-                {event.action.replace("_", " ")} by {event.actor} · {when(event.created_at)}
+                {event.action.replace("_", " ")}
+                {event.detail.level && ` to level ${event.detail.level}`} by {event.actor} · {when(event.created_at)}
               </li>
             ))}
           </ul>

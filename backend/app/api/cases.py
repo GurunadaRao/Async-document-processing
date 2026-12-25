@@ -117,6 +117,7 @@ def _detail(found: CaseDetail) -> CitizenCase | StaffCase:
             "priority": case.priority,
             "deadline_at": case.deadline_at,
             "overdue": found.overdue,
+            "at_risk": found.at_risk,
             "escalation_level": case.escalation_level,
             "report_count": len(reports),
             "reports": reports,

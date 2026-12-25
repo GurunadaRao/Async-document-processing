@@ -125,6 +125,8 @@ class ListedCase:
     overdue: bool | None = None
     escalation_level: int | None = None
     report_count: int | None = None
+    clock_started_at: datetime | None = None
+    at_risk: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -175,3 +177,37 @@ def check_submission_limit(recent: Sequence[datetime], now: datetime) -> None:
     if len(recent) >= SUBMISSION_LIMIT:
         frees_at = recent[-SUBMISSION_LIMIT] + SUBMISSION_WINDOW
         raise SubmissionLimit(retry_after=max(1, ceil((frees_at - now).total_seconds())))
+
+
+# Prediction and escalation (spec section 5): fixed rules, not a trained model.
+BUSY_DEPARTMENT = 10  # unresolved problem cases
+ESCALATE_BEFORE = timedelta(minutes=60)  # level 1, at the latest
+ESCALATE_AFTER = timedelta(minutes=60)  # level 2
+
+
+def is_at_risk(
+    case_type: CaseType,
+    status: Status,
+    clock_started_at: datetime,
+    deadline_at: datetime,
+    open_in_department: int,
+    now: datetime,
+) -> bool:
+    """Likely to miss its deadline. A case already past it is overdue, not at risk."""
+    if case_type is not CaseType.PROBLEM or status is Status.RESOLVED or now >= deadline_at:
+        return False
+    total, left = deadline_at - clock_started_at, deadline_at - now
+    if left <= total / 4:
+        return True
+    return left <= total / 2 and (status is Status.OPEN or open_in_department >= BUSY_DEPARTMENT)
+
+
+def next_escalation(
+    level: int, *, at_risk: bool, deadline_at: datetime, now: datetime
+) -> int | None:
+    """The level an unresolved problem case should move to now, if any. Never skips one."""
+    if level == 0 and (at_risk or now >= deadline_at - ESCALATE_BEFORE):
+        return 1
+    if level == 1 and now >= deadline_at + ESCALATE_AFTER:
+        return 2
+    return None

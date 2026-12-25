@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CaseMarks } from "@/components/case-marks";
 import { api } from "@/lib/api";
 import { departmentLabel, STATUS_LABEL, when, type ListItem, type Status } from "@/lib/cases";
 import { useSession } from "@/lib/session";
@@ -69,7 +70,7 @@ function CaseList({ status }: { status: Status | "" }) {
               <>
                 <br />
                 {item.priority} priority · due {when(item.deadline_at)}
-                {item.overdue && <strong> · overdue</strong>}
+                <CaseMarks atRisk={item.at_risk} overdue={item.overdue} level={item.escalation_level} />
                 {item.report_count !== undefined && ` · ${item.report_count} report(s)`}
               </>
             )}

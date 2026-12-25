@@ -173,6 +173,7 @@ class StaffCase(BaseModel):
     priority: Priority
     deadline_at: datetime
     overdue: bool
+    at_risk: bool
     escalation_level: int
     report_count: int
     reports: list[OwnReport]  # every report's text and place, never who sent it
@@ -208,6 +209,7 @@ class StaffItem(BaseModel):
     priority: Priority
     deadline_at: datetime
     overdue: bool
+    at_risk: bool
     escalation_level: int
     report_count: int
 

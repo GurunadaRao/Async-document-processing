@@ -72,14 +72,15 @@ Citizen view, for callers seeing a case as a reporter:
 }
 ```
 
-Staff view adds `priority`, `deadline_at`, `overdue`, `escalation_level`, `report_count`,
+Staff view adds `priority`, `deadline_at`, `overdue`, `at_risk`, `escalation_level`, `report_count`,
 `reports` (description, coordinates, time; no reporter identity), `draft_answer`,
 `draft_citations`, `events` and `allowed_actions`.
 
 Staff also get `dispute` (`{reason, created_at}` or `null`).
 
 List items carry `id, tracking_id, type, department, status, ward, created_at, resolution, excerpt`;
-staff items in their scope add `priority, deadline_at, overdue, escalation_level, report_count`.
+staff items in their scope add `priority, deadline_at, overdue, at_risk, escalation_level,
+report_count`.
 A staff member's own case outside their department uses the citizen item. Lists omit `my_rating`,
 `can_dispute` and `allowed_actions`.
 

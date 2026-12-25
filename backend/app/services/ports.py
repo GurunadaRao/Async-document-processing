@@ -1,6 +1,7 @@
 """What the case services need from storage. `adapters/case_repo.py` provides it."""
 
 import builtins
+from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
 from typing import Protocol
@@ -20,7 +21,7 @@ from app.domain.cases import (
 )
 from app.domain.documents import Claim, Document, FoundPassage, NewDocument, StoredPassage
 from app.domain.ingestion import Page, Passage
-from app.domain.notifications import Kind, Notification
+from app.domain.notifications import Audience, Kind, Notification
 from app.domain.policy import Scope
 
 
@@ -88,11 +89,27 @@ class CaseRepository(Protocol):
         actor_uid: str,
         action: str,
         now: datetime,
-        detail: dict[str, str] | None = None,
+        detail: Mapping[str, object] | None = None,
     ) -> None: ...
-    async def notify(self, case_id: UUID, kind: Kind, now: datetime) -> None:
-        """One each for those the kind's audience names."""
+    async def notify(
+        self, case_id: UUID, kind: Kind, now: datetime, audience: Audience | None = None
+    ) -> None:
+        """One each for those the audience names; the kind's own audience unless given."""
         ...
+
+    async def open_problem_counts(self) -> dict[str, int]:
+        """Unresolved problem cases in each department."""
+        ...
+
+    async def escalation_candidates(self) -> list[Case]:
+        """Unresolved problem cases that have a level left."""
+        ...
+
+    async def escalate(self, case: Case, level: int, now: datetime) -> bool:
+        """False if the case was resolved, moved on a level or changed deadline meanwhile."""
+        ...
+
+    async def record_job_run(self, name: str, now: datetime) -> None: ...
 
     async def get_case(self, case_id: UUID) -> Case | None: ...
     async def reports(self, case_id: UUID) -> list[Report]: ...
