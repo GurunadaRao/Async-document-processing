@@ -47,6 +47,8 @@ def allowed_actions(
             names.append("priority")
     if unresolved and can(user, Action.REASSIGN, department=case.department):
         names.append("reassign")
+    if unresolved and can(user, Action.ASSIST, department=case.department):
+        names.append("passages")
     if case.status is Status.RESOLVED and not rated:
         if can(user, Action.RATE, reporter_uids=reporter_uids):
             names.append("rating")

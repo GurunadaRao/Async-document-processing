@@ -46,6 +46,9 @@ export default function CasePage() {
       {refused && <p role="alert">{refused}</p>}
       {found && <Details found={found} />}
       {found && <Actions key={`${found.status} ${found.department}`} found={found} act={act} />}
+      {found && "allowed_actions" in found && found.allowed_actions.includes("passages") && (
+        <Passages key={found.id} id={found.id} />
+      )}
     </main>
   );
 }
@@ -154,6 +157,48 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
         </form>
       )}
     </>
+  );
+}
+
+type Passage = { document_id: string; filename: string; page: number | null; text: string };
+
+/** Searched only when asked: it sends the report, without phone and email, to the AI provider. */
+function Passages({ id }: { id: string }) {
+  const { auth } = useSession();
+  const [items, setItems] = useState<Passage[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function search() {
+    setBusy(true);
+    setError("");
+    try {
+      const body = await api<{ items: Passage[] }>(auth, `/v1/cases/${encodeURIComponent(id)}/passages`);
+      setItems(body.items);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section>
+      <h2>Official documents</h2>
+      <button disabled={busy} onClick={search}>
+        {busy ? "Searching…" : "Show relevant passages"}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      {items && !items.length && <p>No live documents to search.</p>}
+      {items?.map((item, index) => (
+        <details key={index} open={index === 0}>
+          <summary>
+            {item.filename}
+            {item.page !== null && ` · page ${item.page}`}
+          </summary>
+          <p className="text">{item.text}</p>
+        </details>
+      ))}
+    </section>
   );
 }
 

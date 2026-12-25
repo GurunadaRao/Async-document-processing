@@ -42,7 +42,7 @@ def test_start_then_resolve(client: TestClient) -> None:
     started = act(client, "water", case, "start")
     assert started.status_code == 200
     assert started.json()["status"] == "in_progress"
-    assert started.json()["allowed_actions"] == ["resolve", "priority"]
+    assert started.json()["allowed_actions"] == ["resolve", "priority", "passages"]
     done = act(client, "head", case, "resolve", {"resolution": "  Pipe replaced "})
     assert done.json()["status"] == "resolved" and done.json()["resolution"] == "Pipe replaced"
     assert done.json()["overdue"] is False and done.json()["allowed_actions"] == []
@@ -69,10 +69,10 @@ def test_approvers_answer_questions(client: TestClient, who: str) -> None:
 @pytest.mark.parametrize(
     "who, expected",
     [
-        ("water", ["start", "resolve", "priority"]),
+        ("water", ["start", "resolve", "priority", "passages"]),
         ("junior", []),
-        ("head", ["start", "resolve", "priority"]),
-        ("chief", ["start", "resolve", "priority", "reassign"]),
+        ("head", ["start", "resolve", "priority", "passages"]),
+        ("chief", ["start", "resolve", "priority", "reassign", "passages"]),
     ],
 )
 def test_allowed_actions_follow_the_role(client: TestClient, who: str, expected: list[str]) -> None:

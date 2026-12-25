@@ -20,6 +20,9 @@ class GeminiEmbedder:
         # This model takes the task as a prefix on the text.
         return await self._embed([f"title: {title} | text: {text}" for text in texts])
 
+    async def embed_query(self, text: str) -> list[float]:
+        return (await self._embed([f"task: search result | query: {text}"]))[0]
+
     async def _embed(self, texts: list[str]) -> list[list[float]]:
         body = {
             "requests": [

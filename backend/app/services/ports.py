@@ -18,7 +18,7 @@ from app.domain.cases import (
     Report,
     Status,
 )
-from app.domain.documents import Claim, Document, NewDocument, StoredPassage
+from app.domain.documents import Claim, Document, FoundPassage, NewDocument, StoredPassage
 from app.domain.ingestion import Page, Passage
 from app.domain.policy import Scope
 
@@ -183,4 +183,14 @@ class Embedder(Protocol):
 
     async def embed_passages(self, title: str, texts: list[str]) -> list[list[float]]:
         """Raises ProviderBusy or ProviderFailed."""
+        ...
+
+    async def embed_query(self, text: str) -> list[float]:
+        """Raises ProviderBusy or ProviderFailed."""
+        ...
+
+
+class PassageSearch(Protocol):
+    async def nearest(self, vector: list[float], model: str, limit: int) -> list[FoundPassage]:
+        """From live documents only, nearest first."""
         ...

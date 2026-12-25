@@ -5,7 +5,7 @@ deadline, admins maintain a pool of official documents.
 
 **Today:** Google sign-in, access rules, the role command, and submitting, viewing, starting, resolving, answering, rating and disputing cases, changing
 priority, reassigning departments and signing out idle staff. Admins upload, replace and retire
-documents, and a worker reads them into searchable passages. Search itself is not built yet.
+documents, and a worker reads them into searchable passages, and officers see the relevant ones on a case.
 
 ## Setup
 
@@ -92,6 +92,16 @@ uv run uvicorn app.main:app --reload
 cd backend && uv run ruff check . && uv run mypy app && uv run pytest
 # database tests too: set TEST_DATABASE_URL=postgresql+asyncpg://vmax:vmax@127.0.0.1:5433/vmax_test
 cd ../frontend && npm run lint && npm run build
+```
+
+## Search quality
+
+From `backend/`, with `TEST_DATABASE_URL` and `GEMINI_API_KEY` set. It wipes the test database's
+documents, and takes a folder of your own public files and a `questions.json` (see
+`evaluation/retrieval.py`):
+
+```bash
+uv run python -m evaluation.retrieval [folder]
 ```
 
 ## Documents

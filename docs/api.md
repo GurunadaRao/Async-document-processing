@@ -89,7 +89,7 @@ reassigned, disputed, rated, escalated, merged, split`. `detail` holds only `lev
 `to`, never free text.
 
 `allowed_actions` uses the route names: `start, resolve, approve, priority, reassign, split,
-dispute, rating`.
+dispute, rating`, and `passages` while the case is unresolved.
 
 The UI shows buttons from `allowed_actions`; the server still checks each call.
 
@@ -111,7 +111,8 @@ Each returns the updated case in the staff view, except dispute.
 `POST /cases/{id}/rating` with `{"rating": 5, "comment": "…"}` returns `201` with the rating. An
 unresolved case or a second rating is `409`.
 
-Passages: `{"items": [{"document_id", "filename", "page", "text"}]}`.
+Passages: `{"items": [{"document_id", "filename", "page", "text"}]}`, at most 5, nearest first; `503`
+when AI is off or the provider cannot answer.
 
 ## Notifications
 

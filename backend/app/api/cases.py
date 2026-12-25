@@ -17,6 +17,8 @@ from app.api.case_schemas import (
     Dispute,
     DisputeRequest,
     OwnReport,
+    Passage,
+    PassageList,
     PriorityRequest,
     Rating,
     RatingRequest,
@@ -31,6 +33,7 @@ from app.domain import lifecycle
 from app.domain.cases import Case, Event, ListedCase, NewReport, Report, Status
 from app.domain.policy import Action, User, View
 from app.services.act_on_case import ActOnCase
+from app.services.find_passages import FindPassages
 from app.services.read_cases import CaseDetail, ReadCases
 from app.services.submit_case import SubmitCase
 
@@ -173,6 +176,20 @@ async def get_case(
     read_cases: Annotated[ReadCases, Depends(get_read_cases)],
 ) -> StaffCase | CitizenCase:
     return _detail(await read_cases.get(user, case_id))
+
+
+def get_find_passages(request: Request) -> FindPassages:
+    service: FindPassages = request.app.state.find_passages
+    return service
+
+
+@router.get("/{case_id}/passages")
+async def passages(
+    case_id: UUID,
+    user: CurrentUser,
+    find: Annotated[FindPassages, Depends(get_find_passages)],
+) -> PassageList:
+    return PassageList(items=[Passage(**asdict(p)) for p in await find(user, case_id)])
 
 
 @router.post("/{case_id}/start")

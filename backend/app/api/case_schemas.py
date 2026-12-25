@@ -215,3 +215,14 @@ class StaffItem(BaseModel):
 class CaseList(BaseModel):
     items: list[StaffItem | CitizenItem]
     next_cursor: str | None
+
+
+class Passage(BaseModel):
+    document_id: UUID
+    filename: str
+    page: int | None
+    text: str
+
+
+class PassageList(BaseModel):
+    items: list[Passage]

@@ -269,4 +269,5 @@ successful run.
 | Upload routes read the body themselves, after the policy check | declared file parameters are read before any guard runs |
 | `proxyClientMaxBodySize` is 11 MB in Next | its 10 MB default cuts off a full-size upload |
 | An overloaded or unreachable provider counts as a rate limit | the document is not at fault, so no attempt is used |
+| Officers ask for passages with a button; the question is the first report, redacted | no AI call, and no text sent, unless someone wants it |
 | The parser child gets an empty environment and blocked sockets; its memory limit is Linux only | the block is inside Python, not an OS sandbox; a real one needs a container |

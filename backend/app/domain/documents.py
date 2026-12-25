@@ -79,3 +79,11 @@ class StoredPassage:
     position: int
     page: int | None
     text: str
+
+
+@dataclass(frozen=True)
+class FoundPassage:
+    document_id: UUID
+    filename: str
+    page: int | None
+    text: str

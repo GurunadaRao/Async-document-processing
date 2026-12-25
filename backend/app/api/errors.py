@@ -20,6 +20,7 @@ from app.domain.errors import (
     InvalidState,
     InvalidToken,
     RateLimited,
+    SearchUnavailable,
     SignInUnavailable,
     SubmissionLimit,
     UnsupportedType,
@@ -42,6 +43,7 @@ _STATUS: dict[type[DomainError], int] = {
     SubmissionLimit: 429,
     SignInUnavailable: 503,
     DatabaseUnavailable: 503,
+    SearchUnavailable: 503,
 }  # every other AuthError is 403
 
 

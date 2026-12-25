@@ -136,3 +136,10 @@ class ProviderBusy(DomainError):
 
 class ProviderFailed(DomainError):
     message = "the AI provider refused the request"
+
+
+class SearchUnavailable(DomainError):
+    """AI is off, or the provider cannot answer now. Cases still work without it."""
+
+    code = "unavailable"
+    message = "document search is unavailable"

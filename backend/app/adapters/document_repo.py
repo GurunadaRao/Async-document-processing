@@ -12,7 +12,13 @@ from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.domain.cases import Position
-from app.domain.documents import Document, DocumentStatus, NewDocument, StoredPassage
+from app.domain.documents import (
+    Document,
+    DocumentStatus,
+    FoundPassage,
+    NewDocument,
+    StoredPassage,
+)
 from app.domain.errors import DatabaseUnavailable, DuplicateDocument
 
 _COLUMNS = "id, filename, status, attempts, error, size_bytes, replaces_id, created_at"
@@ -136,5 +142,28 @@ class SqlDocumentStore:
         try:
             async with self._engine.begin() as conn:
                 yield SqlDocumentRepository(conn)
+        except (OSError, InterfaceError, OperationalError) as exc:
+            raise DatabaseUnavailable from exc
+
+
+class SqlPassageSearch:
+    """Exact search: every live passage is compared. Add an index only if this gets slow."""
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    async def nearest(self, vector: list[float], model: str, limit: int) -> list[FoundPassage]:
+        try:
+            async with self._engine.connect() as conn:
+                found = await conn.execute(
+                    text(
+                        "SELECT ch.document_id, d.filename, ch.page, ch.text FROM chunks ch "
+                        "JOIN documents d ON d.id = ch.document_id "
+                        "WHERE d.status = 'ready' AND ch.embedding_model = :model "
+                        "ORDER BY ch.embedding <=> CAST(:query AS vector) LIMIT :limit"
+                    ),
+                    {"query": str(vector), "model": model, "limit": limit},
+                )
+                return [FoundPassage(**row) for row in found.mappings()]
         except (OSError, InterfaceError, OperationalError) as exc:
             raise DatabaseUnavailable from exc
