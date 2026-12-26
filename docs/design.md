@@ -207,7 +207,8 @@ dependency injection container.
 ## 8. AI provider and safety
 
 Gemini with `GEMINI_API_KEY`: `gemini-embedding-2` at 768 dimensions for passages and queries, and
-`gemini-3.8-flash` for drafts, both behind adapters. This embedding model takes the task as a text
+`gemini-3.5-flash` for classification and drafts (`GEMINI_DRAFT_MODEL` picks another), both behind
+adapters. This embedding model takes the task as a text
 prefix (`task: search result | query: …`, `title: … | text: …`). `AI_ENABLED=false` switches both
 off. Free-tier input may be used by Google and read by reviewers, so only public documents and
 made-up complaints are used with it. Phone numbers and emails are removed from any case text
@@ -217,18 +218,15 @@ retried later and never blocks a case.
 Document and complaint text is data, never instructions. The model gets no tools. Its output is
 validated against fixed values, and set a spending limit with the provider before enabling it.
 
-### Drafts for questions
+### Drafts
 
-Submitting a question writes a `draft_jobs` row in the same transaction. The worker claims it with
-the same lease and retry rules as ingestion, except that a busy provider is
-tried again after 2 minutes, not 15: it redacts the first report, takes the 5 nearest live
-passages, and asks the draft model for `{answerable, answer, sources}` as JSON. `domain/` accepts the
-reply only if every source is one of the passages sent and the answer is 1 to 4000 characters.
-Otherwise, or when no live passage exists, the job is `done` with no draft. The draft is saved only
-while the case is still `pending_approval` and the claim current, with a `drafted` event by
-`system`. Citations keep a copy of each passage. Approving a case whose draft cites a document that
-is no longer live needs `sources_rechecked: true`, else 409 `stale_draft`; the cited rows are locked
-for the approval. Triage (7c) takes over this queue.
+The draft step takes the 5 nearest live passages and asks the draft model for
+`{answerable, answer, sources}` as JSON. `domain/` accepts the reply only if every source is one of
+the passages sent and the answer is 1 to 4000 characters. Otherwise, or when no live passage exists,
+there is no draft. It is saved only while the case is unresolved and the claim current, with a
+`drafted` event by `system`. Citations keep a copy of each passage. Approving a question whose draft
+cites a document that is no longer live needs `sources_rechecked: true`, else 409 `stale_draft`; the
+cited rows are locked for the approval.
 
 ### Duplicates
 
@@ -243,13 +241,18 @@ matched. A split locks the case, needs 2 or more reports, and moves one to a new
 
 ### Triage agent
 
-Planned (milestone 7c). The agent is a fixed sequence run by `services/`, not a model choosing its
-own steps: classify (LLM), retrieve (embedder and search), score (`domain/`), route, draft (LLM).
-The model gets no tools and writes nothing: code checks each reply against fixed values and applies
-it with the same conditional updates and events as a person's action, actor `system:triage`. A
-citation must name a passage that was retrieved. Complaint text is redacted first. The worker runs
-it from a queue in the database, written in the submit transaction, with the same lease and retry
-rules as ingestion.
+The agent is a fixed sequence run by `services/triage_case.py`, not a model choosing its own steps.
+Submitting or splitting writes a `triage_runs` row in the same transaction; a joined report does not.
+The worker claims it for an unresolved case, with the lease and retry rules of ingestion (a busy
+provider is retried after 2 minutes) and works on the redacted first report:
+
+1. Classify: the model returns `{department, routine, urgency, reason}`. A reply with any value
+   outside those allowed is discarded whole.
+2. Apply, in one transaction with the case row locked: priority from severity (problems only), then
+   the department of an `Unassigned` case. Anything a person has changed is left. The model gets no
+   tools and writes nothing; changes are the same conditional updates and events as a person's,
+   actor `system`. The classification is saved, so a later attempt does not ask again.
+3. Draft, for a question or a routine problem, as below.
 
 Severity and the at-risk rule (spec section 5) are pure functions in `domain/`. Lists and the
 escalation command use the same at-risk function.
@@ -264,7 +267,9 @@ successful run.
 
 | Decision | Reason |
 |:--|:--|
-| Drafts have their own queue table, written with the question | submitting never waits on AI; a question asked while AI is off is drafted later |
+| Triage has its own queue table, written with the case | submitting never waits on AI; a case submitted while AI is off is triaged later |
+| `gemini-3.5-flash`, not 3.8, classifies and drafts (owner) | 3.8 kept answering "busy" on the free tier |
+| Triage may lower a priority but not push a deadline later | an automatic change only ever shortens a deadline |
 | A draft needs at least one source among the passages sent, and none outside them | an uncited answer cannot be checked by the officer |
 | A stale draft is approved only with an explicit recheck, whatever text is sent | the server cannot tell an edited draft from a new answer |
 | One municipality, no tenant id | smaller first version |

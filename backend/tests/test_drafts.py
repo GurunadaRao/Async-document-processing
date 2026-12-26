@@ -16,16 +16,15 @@ from test_cases import URL, Clock, NameVerifier, auth, view
 from test_ingestion import later, sql
 from test_passages import QueryEmbedder, live
 
-from app.adapters.case_repo import SqlCaseStore
 from app.adapters.document_repo import SqlPassageSearch
-from app.adapters.draft_repo import SqlDraftStore
 from app.adapters.drafter import GeminiDrafter
+from app.adapters.triage_repo import SqlTriageStore
 from app.config import Settings
-from app.domain import drafts
+from app.domain import drafts, triage
 from app.domain.documents import FoundPassage
 from app.domain.errors import ProviderBusy, ProviderFailed
 from app.main import create_app
-from app.services.draft_answer import DraftAnswer
+from app.services.triage_case import TriageCase
 
 pytest_plugins = ["test_cases"]
 database = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL is not set")
@@ -121,21 +120,28 @@ class FakeDrafter:
         self.sent: list[str] = []
         self.answer: object = reply()
         self.fail: Exception | None = None
+        self.classified: list[str] = []
+        self.verdict: object = {
+            "department": "Water",
+            "routine": False,
+            "urgency": "medium",
+            "reason": "An ordinary fault.",
+        }
 
     async def generate(self, instructions: str, content: str, schema: dict[str, Any]) -> object:
-        self.sent.append(content)
+        asked = self.classified if schema is triage.SCHEMA else self.sent
+        asked.append(content)
         if self.fail:
             raise self.fail
-        return self.answer
+        return self.verdict if schema is triage.SCHEMA else self.answer
 
 
 def work(clock: Clock, embedder: QueryEmbedder, drafter: FakeDrafter) -> bool:
     async def step() -> bool:
         engine = create_async_engine(URL)
         try:
-            return await DraftAnswer(
-                SqlDraftStore(engine),
-                SqlCaseStore(engine),
+            return await TriageCase(
+                SqlTriageStore(engine),
                 SqlPassageSearch(engine),
                 embedder,
                 drafter,
@@ -156,7 +162,6 @@ def test_a_draft_is_made_once_and_shown_only_to_approvers(
     client: TestClient, clock: Clock, embedder: QueryEmbedder
 ) -> None:
     document = live(client, "rules.pdf", "A connection takes 15 days.")
-    new_case(client)  # a problem gets no draft
     case = question(client)
     clock.now = max(clock.now, later().now)
     assert seen(client, "junior", case)["draft_state"] == "waiting"

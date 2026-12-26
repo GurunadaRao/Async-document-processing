@@ -276,7 +276,7 @@ def test_splitting_the_first_question_redrafts_both(client: TestClient) -> None:
     case = send(client, "asha", type="question")["id"]
     send(client, "ravi", type="question")
     sql("UPDATE cases SET draft_answer = 'old', draft_citations = '[]'")
-    sql("UPDATE draft_jobs SET status = 'done'")
+    sql("UPDATE triage_runs SET status = 'done'")
     first = staff(client, case)["reports"][0]["id"]
     done = split(client, "chief", case, first).json()
     assert (done["draft_answer"], done["draft_state"]) == (None, "waiting")

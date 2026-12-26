@@ -1,0 +1,12 @@
+[
+  {"text": "Live electric wire has fallen across the footpath outside the primary school", "department": "Electricity", "urgency": ["critical"], "routine": false},
+  {"text": "No water supply in the whole street since two days", "department": "Water", "urgency": ["high"], "routine": false},
+  {"text": "Sewage is overflowing into houses on our lane", "department": "Sanitation", "urgency": ["high", "critical"], "routine": false},
+  {"text": "Deep pothole on the main road, a scooter rider fell this morning", "department": "Roads", "urgency": ["high", "critical"], "routine": false},
+  {"text": "Street light outside house number 12 is not working", "department": "Electricity", "urgency": ["low", "medium"], "routine": false},
+  {"text": "Garbage was not collected yesterday", "department": "Sanitation", "urgency": ["low", "medium"], "routine": false},
+  {"text": "Paint on the speed breaker has faded", "department": "Roads", "urgency": ["low"], "routine": false},
+  {"text": "Which documents do I need to apply for a new water connection?", "department": "Water", "urgency": ["low"], "routine": true},
+  {"text": "What days is dry waste collected in Ward 4?", "department": "Sanitation", "urgency": ["low"], "routine": true},
+  {"text": "Please tell me how to get a birth certificate corrected", "department": "Other", "urgency": ["low"], "routine": true}
+]

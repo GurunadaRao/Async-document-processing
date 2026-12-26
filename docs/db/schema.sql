@@ -218,3 +218,18 @@ CREATE TABLE report_embeddings (
     embedding       vector(768) NOT NULL,
     embedding_model text        NOT NULL
 );
+
+-- ============ Milestone 7c: triage ============
+
+-- The draft queue becomes the triage queue.
+ALTER TABLE draft_jobs RENAME TO triage_runs;
+ALTER INDEX draft_jobs_work RENAME TO triage_runs_work;
+ALTER TABLE triage_runs RENAME CONSTRAINT draft_lease_only_while_processing
+    TO triage_lease_only_while_processing;
+
+ALTER TABLE triage_runs
+    ADD COLUMN classified_at        timestamptz,
+    ADD COLUMN suggested_department text,
+    ADD COLUMN routine              boolean,
+    ADD COLUMN urgency              text CHECK (urgency IN ('low', 'medium', 'high', 'critical')),
+    ADD COLUMN reason               text CHECK (char_length(reason) BETWEEN 1 AND 500);

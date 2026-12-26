@@ -60,7 +60,9 @@ async def gemini(cfg: Settings) -> str:
             "content": {"parts": [{"text": "task: search result | query: test"}]},
             "output_dimensionality": 768,
         },
-        "gemini-3.8-flash:generateContent": {"contents": [{"parts": [{"text": "Say ok."}]}]},
+        f"{cfg.gemini_draft_model}:generateContent": {
+            "contents": [{"parts": [{"text": "Say ok."}]}]
+        },
     }
     async with httpx.AsyncClient(timeout=30) as client:
         for call, body in calls.items():

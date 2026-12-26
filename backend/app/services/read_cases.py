@@ -7,6 +7,7 @@ from uuid import UUID
 
 from app.domain.cases import (
     Case,
+    CaseType,
     Dispute,
     Event,
     ListedCase,
@@ -21,6 +22,7 @@ from app.domain.drafts import cited_documents
 from app.domain.errors import CaseNotFound
 from app.domain.lifecycle import allowed_actions
 from app.domain.policy import Action, User, View, can, case_scope, view_as
+from app.domain.triage import TriageRun, severity
 from app.services.ports import CaseRepository, CaseStore
 
 
@@ -37,9 +39,11 @@ class CaseDetail:
     dispute: Dispute | None  # the reason is for the staff view only
     caller_uid: str
     at_risk: bool  # staff view only
-    may_approve: bool  # only they see the draft and what it cites
-    draft_state: str | None  # waiting, ready, none or failed, while a question waits
+    may_see_draft: bool  # who may approve the answer, or for a problem resolve it
+    draft_state: str | None  # waiting, ready, none or failed, while a draft is possible
     draft_stale: bool  # it cites a document that is no longer live
+    triage: TriageRun | None  # staff view only
+    severity: int | None
 
 
 @dataclass(frozen=True)
@@ -66,13 +70,16 @@ async def draft_is_stale(repo: CaseRepository, case: Case) -> bool:
     return bool(cited) and await repo.lock_live_documents(cited) < len(cited)
 
 
-async def _draft_state(repo: CaseRepository, case: Case) -> str | None:
-    if case.status is not Status.PENDING_APPROVAL:
+def _draft_state(case: Case, run: TriageRun | None) -> str | None:
+    if case.status is Status.RESOLVED:
         return None
     if case.draft_answer is not None:
         return "ready"
-    job = await repo.draft_job(case.id)
-    return {"done": "none", "failed": "failed"}.get(job or "", "waiting")
+    # A problem gets a draft only if triage judged it routine.
+    if case.type is CaseType.PROBLEM and not (run and run.routine):
+        return None
+    status = run.status if run else "queued"
+    return {"done": "none", "failed": "failed"}.get(status, "waiting")
 
 
 def _marked(row: ListedCase, counts: dict[str, int], now: datetime) -> ListedCase:
@@ -107,10 +114,12 @@ async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: date
     else:
         reports = [r for r in reports if r.reporter_uid == user.uid]
     rating = await repo.rating(case_id, user.uid) if user.uid in reporters else None
-    may_approve = view is View.STAFF and can(
-        user, Action.APPROVE_ANSWER, department=case.department
-    )
-    pending = may_approve and case.status is Status.PENDING_APPROVAL
+    decides = Action.APPROVE_ANSWER if case.type is CaseType.QUESTION else Action.RESOLVE
+    may_see_draft = view is View.STAFF and can(user, decides, department=case.department)
+    run = await repo.triage_run(case_id) if view is View.STAFF else None
+    score = None
+    if run and run.urgency:
+        score = severity(run.urgency, len(reporters))
     return CaseDetail(
         view,
         case,
@@ -131,9 +140,13 @@ async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: date
         dispute=dispute,
         caller_uid=user.uid,
         at_risk=view is View.STAFF and await _at_risk(repo, case, now),
-        may_approve=may_approve,
-        draft_state=await _draft_state(repo, case) if may_approve else None,
-        draft_stale=pending and await draft_is_stale(repo, case),
+        may_see_draft=may_see_draft,
+        draft_state=_draft_state(case, run) if may_see_draft else None,
+        draft_stale=may_see_draft
+        and case.status is not Status.RESOLVED
+        and await draft_is_stale(repo, case),
+        triage=run,
+        severity=score,
     )
 
 

@@ -44,8 +44,6 @@ of the case.
 or site visit), urgency, reasons, model and finish time. Severity is not stored; it is worked out
 from urgency (medium if unknown) and the number of distinct reporters.
 
-**Draft job.** One per question: state, attempts and lease. Triage takes it over in 7c.
-
 **Report embedding.** One per report: the vector and the model that made it.
 
 **Precedent.** Case, department, note, embedding, who confirmed it, and state. A case has at most

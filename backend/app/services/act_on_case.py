@@ -142,10 +142,9 @@ class ActOnCase:
             await repo.move_report(report_id, case_id, new_id)
             await repo.add_event(case_id, user.uid, "split", now)
             await repo.add_event(new_id, user.uid, "split", now)
-            if case.type is cases.CaseType.QUESTION:
-                await repo.queue_draft(new_id, now)
-                if moved is reports[0]:  # the draft answered this report
-                    await repo.restart_draft(case_id, now)
+            await repo.queue_triage(new_id, now)
+            if moved is reports[0] and case.draft_answer is not None:
+                await repo.restart_draft(case_id, now)  # the draft answered this report
             await repo.notify(new_id, Kind.SUBMITTED, now)
             await repo.notify(new_id, Kind.ASSIGNED, now)
             return await load_detail(repo, user, case_id, now)

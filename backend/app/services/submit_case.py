@@ -66,8 +66,7 @@ class SubmitCase:
                 await self._boost(repo, case_id, now)
             else:
                 await repo.add_event(case_id, user.uid, "submitted", now)
-                if report.type is CaseType.QUESTION:
-                    await repo.queue_draft(case_id, now)  # the worker drafts an answer later
+                await repo.queue_triage(case_id, now)  # the worker triages it later
                 await repo.notify(case_id, Kind.SUBMITTED, now)
                 await repo.notify(case_id, Kind.ASSIGNED, now)
             return await self._result(repo, user, case_id, created=True, merged=merged)

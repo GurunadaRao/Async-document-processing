@@ -30,6 +30,7 @@ from app.domain.duplicates import Candidate
 from app.domain.errors import DatabaseUnavailable
 from app.domain.notifications import AUDIENCE, Audience, Kind
 from app.domain.policy import Scope, ScopeKind
+from app.domain.triage import TriageRun
 
 _AFTER = """
   AND (CAST(:status AS text) IS NULL OR c.status = :status)
@@ -236,7 +237,7 @@ class SqlCaseRepository:
         )
         await self._conn.execute(
             text(
-                "UPDATE draft_jobs SET status = 'queued', attempts = 0, lease_expires_at = NULL, "
+                "UPDATE triage_runs SET status = 'queued', attempts = 0, lease_expires_at = NULL, "
                 "retry_after = :now, updated_at = :now WHERE case_id = :id"
             ),
             {"id": case_id, "now": now},
@@ -419,20 +420,27 @@ class SqlCaseRepository:
             {"name": name, "now": now},
         )
 
-    async def queue_draft(self, case_id: UUID, now: datetime) -> None:
+    async def queue_triage(self, case_id: UUID, now: datetime) -> None:
         await self._conn.execute(
             text(
-                "INSERT INTO draft_jobs (case_id, retry_after, created_at, updated_at) "
+                "INSERT INTO triage_runs (case_id, retry_after, created_at, updated_at) "
                 "VALUES (:id, :now, :now, :now) ON CONFLICT DO NOTHING"
             ),
             {"id": case_id, "now": now},
         )
 
-    async def draft_job(self, case_id: UUID) -> str | None:
+    async def triage_run(self, case_id: UUID) -> TriageRun | None:
         found = await self._all(
-            "SELECT status FROM draft_jobs WHERE case_id = :id", {"id": case_id}
+            "SELECT status, classified_at IS NOT NULL AS classified, suggested_department, "
+            "routine, urgency, reason FROM triage_runs WHERE case_id = :id",
+            {"id": case_id},
         )
-        return found[0]["status"] if found else None
+        if not found:
+            return None
+        values: dict[str, Any] = dict(found[0])
+        if values["urgency"]:
+            values["urgency"] = Priority(values["urgency"])
+        return TriageRun(**values)
 
     async def lock_live_documents(self, ids: list[UUID]) -> int:
         found = await self._all(

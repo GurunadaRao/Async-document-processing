@@ -60,5 +60,13 @@ export type StaffCase = Summary &
     draft_citations: Citation[] | null;
     draft_state: "waiting" | "ready" | "none" | "failed" | null;
     draft_stale: boolean;
+    triage: {
+      state: "waiting" | "done" | "failed";
+      suggested_department: string | null;
+      route: "routine" | "site_visit" | null;
+      urgency: string | null;
+      reason: string | null;
+      severity: number | null;
+    } | null;
     dispute: { reason: string; created_at: string } | null;
   };

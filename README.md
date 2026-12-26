@@ -5,8 +5,8 @@ deadline, admins maintain a pool of official documents.
 
 **Today:** Google sign-in, access rules, the role command, and submitting, viewing, starting, resolving, answering, rating and disputing cases, changing
 priority, reassigning departments and signing out idle staff. Admins upload, replace and retire
-documents, and a worker reads them into searchable passages, and officers see the relevant ones on a case. Questions get a cited AI draft
-that an officer checks before it is sent. A report of a problem already open nearby joins that case,
+documents, and a worker reads them into searchable passages, and officers see the relevant ones on a case. An AI agent scores and routes new cases; questions and routine
+problems get a cited draft that an officer checks. A report of a problem already open nearby joins that case,
 and the commissioner can split it off. Users see their notifications on the website.
 At-risk and late cases are marked for officers and escalated by a command.
 
@@ -51,8 +51,9 @@ npm ci
 npm run dev        # http://localhost:3000
 ```
 
-Terminal 3, the worker: it reads uploaded documents and drafts answers to questions (needs
-`GEMINI_API_KEY`; only public documents and made-up questions):
+Terminal 3, the worker: it reads uploaded documents and triages new cases (needs
+`GEMINI_API_KEY`; only public documents and made-up complaints). If the model keeps answering
+"busy", `GEMINI_DRAFT_MODEL` picks another one:
 
 ```bash
 cd backend

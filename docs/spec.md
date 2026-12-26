@@ -70,6 +70,9 @@ Severity is urgency points (low 10, medium 35, high 60, critical 85), plus 25 fr
 reporters **(proposed)**. Priority is `critical` from 75, `high` from 50, `medium` from 25, else
 `low`. Question cases keep their own deadline.
 
+Triage may lower a priority but never moves a deadline later. A cited draft for a problem is shown
+to those who may resolve it, to use or not; nothing is sent from it.
+
 Triage never changes a resolved case, or a priority or department that a person has set. A
 suggestion it cannot support is discarded. If AI is off or fails, the case stays as submitted and
 officers work it by hand. Staff see the result, score and reasons; citizens see only the effect on

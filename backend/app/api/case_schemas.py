@@ -166,6 +166,15 @@ class SubmittedCase(CitizenCase):
     merged: bool = False  # it joined a case that was already open
 
 
+class Triage(BaseModel):
+    state: Literal["waiting", "done", "failed"]
+    suggested_department: str | None
+    route: Literal["routine", "site_visit"] | None
+    urgency: Priority | None
+    reason: str | None
+    severity: int | None
+
+
 class StaffCase(BaseModel):
     id: UUID
     tracking_id: str
@@ -186,6 +195,7 @@ class StaffCase(BaseModel):
     draft_citations: Any
     draft_state: str | None
     draft_stale: bool
+    triage: Triage | None
     events: list[CaseEvent]
     dispute: Dispute | None
     allowed_actions: list[str]

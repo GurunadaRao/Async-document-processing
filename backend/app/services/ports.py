@@ -21,11 +21,12 @@ from app.domain.cases import (
     Status,
 )
 from app.domain.documents import Claim, Document, FoundPassage, NewDocument, StoredPassage
-from app.domain.drafts import Draft, DraftClaim
+from app.domain.drafts import Draft
 from app.domain.duplicates import Candidate
 from app.domain.ingestion import Page, Passage
 from app.domain.notifications import Audience, Kind, Notification
 from app.domain.policy import Scope
+from app.domain.triage import Classification, TriageClaim, TriageRun
 
 
 class CaseRepository(Protocol):
@@ -137,10 +138,8 @@ class CaseRepository(Protocol):
         ...
 
     async def record_job_run(self, name: str, now: datetime) -> None: ...
-    async def queue_draft(self, case_id: UUID, now: datetime) -> None: ...
-    async def draft_job(self, case_id: UUID) -> str | None:
-        """The status of the case's draft job, or None if it has none."""
-        ...
+    async def queue_triage(self, case_id: UUID, now: datetime) -> None: ...
+    async def triage_run(self, case_id: UUID) -> TriageRun | None: ...
 
     async def lock_live_documents(self, ids: builtins.list[UUID]) -> int:
         """How many of these are live; holds those so until the transaction ends."""
@@ -263,29 +262,33 @@ class NotificationStore(Protocol):
     async def mark_read(self, uid: str, notification_id: int, now: datetime) -> bool: ...
 
 
-class DraftRepository(Protocol):
+class TriageRepository(CaseRepository, Protocol):
     """Each method that takes a claim does nothing once the claim is no longer current."""
 
     async def fail_exhausted(self, now: datetime) -> None: ...
-    async def claim(self, now: datetime, lease_until: datetime) -> DraftClaim | None:
-        """Only for a question still waiting for its answer."""
+    async def claim(self, now: datetime, lease_until: datetime) -> TriageClaim | None:
+        """Only for a case that is not resolved."""
         ...
 
-    async def release(self, claim: DraftClaim, retry_after: datetime, now: datetime) -> None:
+    async def release(self, claim: TriageClaim, retry_after: datetime, now: datetime) -> None:
         """Back to the queue without using up the attempt."""
         ...
 
-    async def fail_attempt(self, claim: DraftClaim, retry_after: datetime, now: datetime) -> None:
+    async def fail_attempt(self, claim: TriageClaim, retry_after: datetime, now: datetime) -> None:
         """Back to the queue, or failed if this was the third attempt."""
         ...
 
-    async def finish(self, claim: DraftClaim, draft: Draft | None, now: datetime) -> bool:
+    async def save_classification(
+        self, claim: TriageClaim, verdict: Classification | None, now: datetime
+    ) -> bool: ...
+    async def mark_boosted(self, case_id: UUID) -> None: ...
+    async def finish(self, claim: TriageClaim, draft: Draft | None, now: datetime) -> bool:
         """Done, with the draft if there is one. False, saving nothing, if overtaken."""
         ...
 
 
-class DraftStore(Protocol):
-    def transaction(self) -> AbstractAsyncContextManager[DraftRepository]: ...
+class TriageStore(Protocol):
+    def transaction(self) -> AbstractAsyncContextManager[TriageRepository]: ...
 
 
 class Drafter(Protocol):

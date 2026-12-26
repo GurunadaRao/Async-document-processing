@@ -92,6 +92,15 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
           </button>
         </p>
       )}
+      {"reports" in found && allowed.includes("resolve") && found.draft_answer && (
+        <section>
+          <h2>Draft by AI</h2>
+          <p>From the official documents. Check it before using any of it; nothing is sent from here.</p>
+          <p className="text">{found.draft_answer}</p>
+          {found.draft_stale && <p role="alert">A document this draft cites has been retired or replaced.</p>}
+          <Sources found={found} />
+        </section>
+      )}
       {allowed.includes("resolve") && (
         <form onSubmit={send("resolve")}>
           <label>
@@ -157,6 +166,43 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
   );
 }
 
+function Sources({ found }: { found: StaffCase }) {
+  return found.draft_citations?.map((source, index) => (
+    <details key={index}>
+      <summary>
+        {source.filename}
+        {source.page !== null && ` · page ${source.page}`}
+      </summary>
+      <p className="text">{source.text}</p>
+    </details>
+  ));
+}
+
+function Triage({ found }: { found: StaffCase }) {
+  const triage = found.triage;
+  if (!triage) return null;
+  if (!triage.urgency) {
+    const note = {
+      waiting: "Waiting for AI triage.",
+      failed: "AI triage failed; handle the case by hand.",
+      done: "AI triage gave no usable answer; handle the case by hand.",
+    };
+    return <p>{note[triage.state]}</p>;
+  }
+  const suggested = triage.suggested_department;
+  return (
+    <>
+      <h2>AI triage</h2>
+      <p>
+        Severity {triage.severity} · urgency {triage.urgency} ·{" "}
+        {triage.route === "routine" ? "routine" : "needs a site visit"}
+        {suggested && suggested !== found.department && <strong> · suggests {suggested}</strong>}
+      </p>
+      <p className="text">{triage.reason}</p>
+    </>
+  );
+}
+
 const DRAFT_NOTE = {
   waiting: "A draft is being prepared. Reload to see it, or write the answer now.",
   none: "The documents do not answer this question. Write the answer yourself.",
@@ -164,7 +210,7 @@ const DRAFT_NOTE = {
 };
 
 function Approve(props: { found: StaffCase; busy: boolean; onSubmit: (e: FormEvent<HTMLFormElement>) => void }) {
-  const { draft_state: state, draft_answer: draft, draft_citations: sources, draft_stale: stale } = props.found;
+  const { draft_state: state, draft_answer: draft, draft_stale: stale } = props.found;
   return (
     <form onSubmit={props.onSubmit}>
       {state && state !== "ready" && <p>{DRAFT_NOTE[state]}</p>}
@@ -172,15 +218,7 @@ function Approve(props: { found: StaffCase; busy: boolean; onSubmit: (e: FormEve
         <>
           <h2>Draft by AI</h2>
           <p>Check it against its sources and edit it. The reporter sees only what you send.</p>
-          {sources?.map((source, index) => (
-            <details key={index}>
-              <summary>
-                {source.filename}
-                {source.page !== null && ` · page ${source.page}`}
-              </summary>
-              <p className="text">{source.text}</p>
-            </details>
-          ))}
+          <Sources found={props.found} />
         </>
       )}
       <label>
@@ -289,6 +327,7 @@ function Details({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
           {staff.report_count} report(s)
         </p>
       )}
+      {staff && <Triage found={staff} />}
       {staff?.dispute && (
         <>
           <h2>Disputed</h2>

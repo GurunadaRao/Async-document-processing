@@ -29,6 +29,7 @@ from app.api.case_schemas import (
     StaffReport,
     SubmitRequest,
     SubmittedCase,
+    Triage,
 )
 from app.domain import lifecycle
 from app.domain.cases import Case, Event, ListedCase, NewReport, Report, Status
@@ -93,6 +94,24 @@ def _event(event: Event) -> CaseEvent:
     )
 
 
+def _triage(found: CaseDetail) -> Triage | None:
+    run = found.triage
+    if run is None:
+        return None
+    states: dict[str, Literal["waiting", "done", "failed"]] = {"done": "done", "failed": "failed"}
+    route: Literal["routine", "site_visit"] | None = None
+    if run.routine is not None:
+        route = "routine" if run.routine else "site_visit"
+    return Triage(
+        state=states.get(run.status, "waiting"),
+        suggested_department=run.suggested_department,
+        route=route,
+        urgency=run.urgency,
+        reason=run.reason,
+        severity=found.severity,
+    )
+
+
 def _citizen(found: CaseDetail) -> CitizenCase:
     """Only the caller's own reports and rating, even for someone who also has a staff view."""
     own = [_own(r) for r in found.reports if r.reporter_uid == found.caller_uid]
@@ -122,8 +141,9 @@ def _detail(found: CaseDetail) -> CitizenCase | StaffCase:
             "escalation_level": case.escalation_level,
             "report_count": len(reports),
             "reports": reports,
-            "draft_answer": case.draft_answer if found.may_approve else None,
-            "draft_citations": case.draft_citations if found.may_approve else None,
+            "draft_answer": case.draft_answer if found.may_see_draft else None,
+            "draft_citations": case.draft_citations if found.may_see_draft else None,
+            "triage": _triage(found),
             "draft_state": found.draft_state,
             "draft_stale": found.draft_stale,
             "events": [_event(e) for e in found.events],

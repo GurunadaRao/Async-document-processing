@@ -76,10 +76,14 @@ Staff view adds `priority`, `deadline_at`, `overdue`, `at_risk`, `escalation_lev
 `reports` (description, coordinates, time; no reporter identity), `draft_answer`,
 `draft_citations`, `draft_state`, `draft_stale`, `events` and `allowed_actions`.
 
-The four draft fields are filled only for those who may approve the answer, else `null` (and
-`draft_stale` false). `draft_state` is `waiting`, `ready`, `none` (the documents do not answer it) or
-`failed`, and `null` for a problem or a resolved case. A citation is
+The four draft fields are filled only for those who may approve a question's answer, or resolve a
+problem, else `null` (and `draft_stale` false). `draft_state` is `waiting`, `ready`, `none` (the documents do not answer it) or
+`failed`, and `null` for a resolved case or a problem not judged routine. A citation is
 `{kind, document_id, filename, page, text}`.
+
+Staff also get `triage`, `null` for a case never queued: `{state, suggested_department, route,
+urgency, reason, severity}`. `state` is `waiting`, `done` or `failed`; `route` is `routine` or
+`site_visit`; the other fields are `null` until the case is classified, or if the reply was refused.
 
 Staff also get `dispute` (`{reason, created_at}` or `null`).
 

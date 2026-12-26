@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     api_docs_enabled: bool = False
 
     gemini_api_key: str = ""
+    gemini_draft_model: str = "gemini-3.5-flash"
     ai_enabled: bool = True
 
 

@@ -391,38 +391,45 @@ PREPARE get_document (uuid) AS
 SELECT id, filename, status, attempts, error, size_bytes, replaces_id, created_at
 FROM documents WHERE id = $1;
 
--- ---------- drafts (milestone 7a) ----------
--- queue_draft runs in the submit transaction for a question. Claim, release and fail follow the
--- document queries, on draft_jobs.
+-- ---------- triage and drafts (milestones 7a, 7c) ----------
+-- queue_triage runs in the submit and split transactions. Release and fail follow the document
+-- queries, on triage_runs.
 
-PREPARE queue_draft (uuid) AS
-INSERT INTO draft_jobs (case_id) VALUES ($1) ON CONFLICT DO NOTHING;
+PREPARE queue_triage (uuid) AS
+INSERT INTO triage_runs (case_id) VALUES ($1) ON CONFLICT DO NOTHING;
 
--- Only a job whose case still waits for an answer is worth claiming.
-PREPARE claim_draft AS
-UPDATE draft_jobs
+PREPARE claim_triage AS
+UPDATE triage_runs
 SET status = 'processing', attempts = attempts + 1,
     lease_expires_at = now() + interval '15 minutes', updated_at = now()
 WHERE case_id = (
-    SELECT j.case_id FROM draft_jobs j JOIN cases c ON c.id = j.case_id
-    WHERE c.status = 'pending_approval'
-      AND (j.status = 'queued' OR (j.status = 'processing' AND j.lease_expires_at < now()))
-      AND j.attempts < 3 AND j.retry_after <= now()
-    ORDER BY j.created_at
-    FOR UPDATE OF j SKIP LOCKED
+    SELECT t.case_id FROM triage_runs t JOIN cases c ON c.id = t.case_id
+    WHERE c.status <> 'resolved'
+      AND (t.status = 'queued' OR (t.status = 'processing' AND t.lease_expires_at < now()))
+      AND t.attempts < 3 AND t.retry_after <= now()
+    ORDER BY t.created_at
+    FOR UPDATE OF t SKIP LOCKED
     LIMIT 1
 )
 RETURNING case_id, attempts;
 
+-- tx: lock_unresolved, then this; then priority, routing, events. No row: change nothing.
+PREPARE save_classification (uuid, smallint, text, boolean, text, text) AS
+UPDATE triage_runs
+SET classified_at = now(), suggested_department = $3, routine = $4, urgency = $5, reason = $6,
+    updated_at = now()
+WHERE case_id = $1 AND status = 'processing' AND attempts = $2
+RETURNING case_id;
+
 -- tx: finish first; if it returns no row, save nothing.
-PREPARE finish_draft (uuid, smallint) AS
-UPDATE draft_jobs SET status = 'done', lease_expires_at = NULL, updated_at = now()
+PREPARE finish_triage (uuid, smallint) AS
+UPDATE triage_runs SET status = 'done', lease_expires_at = NULL, updated_at = now()
 WHERE case_id = $1 AND status = 'processing' AND attempts = $2
 RETURNING case_id;
 
 PREPARE save_draft (uuid, text, jsonb) AS
 UPDATE cases SET draft_answer = $2, draft_citations = $3, updated_at = now()
-WHERE id = $1 AND status = 'pending_approval'
+WHERE id = $1 AND status <> 'resolved'
 RETURNING id;
 
 -- Run in the approve transaction: fewer rows than ids given means 409 stale_draft.
