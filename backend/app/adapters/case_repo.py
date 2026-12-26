@@ -26,6 +26,7 @@ from app.domain.cases import (
     Report,
     Status,
 )
+from app.domain.duplicates import Candidate
 from app.domain.errors import DatabaseUnavailable
 from app.domain.notifications import AUDIENCE, Audience, Kind
 from app.domain.policy import Scope, ScopeKind
@@ -147,23 +148,107 @@ class SqlCaseRepository:
 
     async def add_report(
         self, case_id: UUID, uid: str, key: UUID, report: NewReport, now: datetime
-    ) -> None:
+    ) -> UUID:
         fields = asdict(report)
-        await self._conn.execute(
-            text(
-                "INSERT INTO case_reports (case_id, reporter_uid, idempotency_key, description, "
-                "latitude, longitude, created_at) VALUES (:case_id, :uid, :key, :description, "
-                ":latitude, :longitude, :now)"
-            ),
+        found = await self._all(
+            "INSERT INTO case_reports (case_id, reporter_uid, idempotency_key, description, "
+            "ward, latitude, longitude, created_at) VALUES (:case_id, :uid, :key, :description, "
+            ":ward, :latitude, :longitude, :now) RETURNING id",
             {
                 "case_id": case_id,
                 "uid": uid,
                 "key": key,
                 "description": fields["description"],
+                "ward": fields["ward"],
                 "latitude": fields["latitude"],
                 "longitude": fields["longitude"],
                 "now": now,
             },
+        )
+        return found[0]["id"]
+
+    async def add_embedding(self, report_id: UUID, vector: list[float], model: str) -> None:
+        await self._conn.execute(
+            text(
+                "INSERT INTO report_embeddings (report_id, embedding, embedding_model) "
+                "VALUES (:id, CAST(:vector AS vector), :model)"
+            ),
+            {"id": report_id, "vector": str(vector), "model": model},
+        )
+
+    async def lock_matching(self, case_type: CaseType, department: str) -> None:
+        await self._conn.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 1))"),
+            {"key": f"{case_type.value}:{department}"},
+        )
+
+    async def duplicate_candidates(
+        self, case_type: CaseType, department: str, model: str
+    ) -> list[Candidate]:
+        found = await self._all(
+            "SELECT c.id, coalesce(r.ward, c.ward) AS ward, r.latitude, r.longitude, "
+            "CAST(e.embedding AS text) AS vector FROM cases c "
+            "JOIN LATERAL (SELECT id, ward, latitude, longitude FROM case_reports "
+            "WHERE case_id = c.id ORDER BY created_at LIMIT 1) r ON true "
+            "JOIN report_embeddings e ON e.report_id = r.id AND e.embedding_model = :model "
+            "WHERE c.type = :type AND c.department = :department AND c.status <> 'resolved'",
+            {"type": case_type.value, "department": department, "model": model},
+        )
+        return [
+            Candidate(
+                row["id"],
+                row["ward"],
+                row["latitude"],
+                row["longitude"],
+                json.loads(row["vector"]),
+            )
+            for row in found
+        ]
+
+    async def lock_unresolved(self, case_id: UUID) -> bool:
+        found = await self._all(
+            "SELECT id FROM cases WHERE id = :id AND status <> 'resolved' FOR UPDATE",
+            {"id": case_id},
+        )
+        return bool(found)
+
+    async def boost_priority(
+        self, case_id: UUID, priority: Priority, deadline_at: datetime, now: datetime
+    ) -> bool:
+        found = await self._all(
+            "UPDATE cases SET priority = :priority, deadline_at = :deadline_at, "
+            "priority_boosted = true, updated_at = :now "
+            "WHERE id = :id AND type = 'problem' AND NOT priority_boosted RETURNING id",
+            {"id": case_id, "priority": priority.value, "deadline_at": deadline_at, "now": now},
+        )
+        return bool(found)
+
+    async def move_report(self, report_id: UUID, from_case: UUID, to_case: UUID) -> None:
+        await self._conn.execute(
+            text("UPDATE case_reports SET case_id = :to WHERE id = :id AND case_id = :from"),
+            {"id": report_id, "from": from_case, "to": to_case},
+        )
+
+    async def restart_draft(self, case_id: UUID, now: datetime) -> None:
+        await self._conn.execute(
+            text("UPDATE cases SET draft_answer = NULL, draft_citations = NULL WHERE id = :id"),
+            {"id": case_id},
+        )
+        await self._conn.execute(
+            text(
+                "UPDATE draft_jobs SET status = 'queued', attempts = 0, lease_expires_at = NULL, "
+                "retry_after = :now, updated_at = :now WHERE case_id = :id"
+            ),
+            {"id": case_id, "now": now},
+        )
+
+    async def notify_one(self, uid: str, case_id: UUID, kind: Kind, now: datetime) -> None:
+        await self._conn.execute(
+            text(
+                "INSERT INTO notifications (uid, case_id, kind, created_at, push_after) "
+                "VALUES (:uid, :case_id, :kind, :now, :now)"
+            ),
+            {"uid": uid, "case_id": case_id, "kind": kind.value, "now": now},
         )
 
     async def change_status(
@@ -403,7 +488,7 @@ class SqlCaseRepository:
 
     async def reports(self, case_id: UUID) -> list[Report]:
         found = await self._all(
-            "SELECT reporter_uid, description, latitude, longitude, created_at "
+            "SELECT id, ward, reporter_uid, description, latitude, longitude, created_at "
             "FROM case_reports WHERE case_id = :id ORDER BY created_at",
             {"id": case_id},
         )

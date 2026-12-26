@@ -45,7 +45,7 @@ export default function CasePage() {
       {error && <p role="alert">{error}</p>}
       {!found && !error && <p>Loading…</p>}
       {refused && <p role="alert">{refused}</p>}
-      {found && <Details found={found} />}
+      {found && <Details found={found} act={act} />}
       {found && <Actions key={`${found.status} ${found.department}`} found={found} act={act} />}
       {found && "allowed_actions" in found && found.allowed_actions.includes("passages") && (
         <Passages key={found.id} id={found.id} />
@@ -273,7 +273,7 @@ function Reassign(props: { current: string; busy: boolean; onSubmit: (e: FormEve
   );
 }
 
-function Details({ found }: { found: CitizenCase | StaffCase }) {
+function Details({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
   const staff = "reports" in found ? found : null;
   return (
     <>
@@ -316,6 +316,11 @@ function Details({ found }: { found: CitizenCase | StaffCase }) {
             {when(report.created_at)}
             {report.latitude !== null && ` · ${report.latitude}, ${report.longitude}`}
           </small>
+          {staff?.allowed_actions.includes("split") && (
+            <p>
+              <button onClick={() => act(`reports/${staff.reports[index].id}/split`)}>Split into its own case</button>
+            </p>
+          )}
         </article>
       ))}
       {staff && (

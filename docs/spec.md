@@ -161,6 +161,11 @@ report into its own case **(proposed)**.
 The comparison happens during submission, so the citizen gets the right tracking ID at once. If AI
 is off or does not answer within 3 seconds, the report gets its own case **(proposed)**.
 
+Place and meaning are both compared with the case's first report, so a case cannot drift as reports
+join it. The person who joins sees the shared tracking ID and only their own report. The rise from 5
+reporters leaves alone a priority that a person has set. A split report becomes a case whose clock
+starts when the report was made; its reporter is told, and a question gets a new draft.
+
 ## 8. Knowledge pool
 
 - Admins upload PDF or DOCX files up to 10 MB **(proposed)**, preview the extracted text, list and

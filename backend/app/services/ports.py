@@ -9,6 +9,7 @@ from uuid import UUID
 
 from app.domain.cases import (
     Case,
+    CaseType,
     Dispute,
     Event,
     ListedCase,
@@ -21,6 +22,7 @@ from app.domain.cases import (
 )
 from app.domain.documents import Claim, Document, FoundPassage, NewDocument, StoredPassage
 from app.domain.drafts import Draft, DraftClaim
+from app.domain.duplicates import Candidate
 from app.domain.ingestion import Page, Passage
 from app.domain.notifications import Audience, Kind, Notification
 from app.domain.policy import Scope
@@ -46,7 +48,31 @@ class CaseRepository(Protocol):
 
     async def add_report(
         self, case_id: UUID, uid: str, key: UUID, report: NewReport, now: datetime
-    ) -> None: ...
+    ) -> UUID: ...
+    async def add_embedding(self, report_id: UUID, vector: list[float], model: str) -> None: ...
+    async def lock_matching(self, case_type: CaseType, department: str) -> None:
+        """Held to the end of the transaction, so like reports are matched one at a time."""
+        ...
+
+    async def duplicate_candidates(
+        self, case_type: CaseType, department: str, model: str
+    ) -> list[Candidate]: ...
+    async def lock_unresolved(self, case_id: UUID) -> bool:
+        """False if it is resolved; else holds the case until the transaction ends."""
+        ...
+
+    async def boost_priority(
+        self, case_id: UUID, priority: Priority, deadline_at: datetime, now: datetime
+    ) -> bool:
+        """False if the case has had its one rise."""
+        ...
+
+    async def move_report(self, report_id: UUID, from_case: UUID, to_case: UUID) -> None: ...
+    async def restart_draft(self, case_id: UUID, now: datetime) -> None:
+        """Forget the draft and queue a new one."""
+        ...
+
+    async def notify_one(self, uid: str, case_id: UUID, kind: Kind, now: datetime) -> None: ...
     async def change_status(
         self,
         case_id: UUID,
@@ -218,6 +244,10 @@ class Embedder(Protocol):
 
     async def embed_query(self, text: str) -> list[float]:
         """Raises ProviderBusy or ProviderFailed."""
+        ...
+
+    async def embed_reports(self, texts: list[str]) -> list[list[float]]:
+        """To compare reports with each other. Raises ProviderBusy or ProviderFailed."""
         ...
 
 

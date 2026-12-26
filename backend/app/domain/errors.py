@@ -67,6 +67,11 @@ class CaseNotFound(DomainError):
     message = "no such case"
 
 
+class ReportNotFound(DomainError):
+    code = "not_found"
+    message = "no such report on this case"
+
+
 class BadCursor(DomainError):
     code = "bad_request"
     message = "invalid cursor"

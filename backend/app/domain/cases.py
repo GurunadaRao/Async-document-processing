@@ -78,6 +78,8 @@ class Case:
 
 @dataclass(frozen=True)
 class Report:
+    id: UUID
+    ward: str | None
     reporter_uid: str
     description: str
     latitude: float | None

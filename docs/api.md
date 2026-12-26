@@ -49,7 +49,7 @@ All routes are under `/v1`, except `GET /healthz`. The browser calls them throug
 }
 ```
 
-`201` with a case (citizen view) and `"merged": false`. A repeat of the same key returns `200` with
+`201` with a case (citizen view) and `merged`, true when the report joined an open case. A repeat of the same key returns `200` with
 the same case. Coordinates are optional but come together.
 
 `GET /cases?status=open` and `GET /cases/{id}`. The shape depends on the caller's view.
@@ -93,6 +93,9 @@ An event is `{action, actor, detail, created_at}`. `actor` is `officer`, `report
 uids are never returned. Actions: `submitted, started, resolved, approved, priority_changed,
 reassigned, disputed, rated, escalated, drafted, merged, split`. `detail` holds only `level`, `from` and
 `to`, never free text.
+
+Staff reports carry an `id`, used to split one off. `split` is allowed to the commissioner while the
+case is unresolved and has 2 or more reports; an unknown report is 404.
 
 `allowed_actions` uses the route names: `start, resolve, approve, priority, reassign, split,
 dispute, rating`, and `passages` while the case is unresolved.
@@ -150,7 +153,6 @@ Document: `{id, filename, status, attempts, error, size_bytes, replaces_id, crea
 
 Built today: `/healthz`, the Session routes above, and `POST /cases`, `GET /cases` and
 `GET /cases/{id}`, and the start, resolve, approve, priority, reassign, dispute and rating actions.
-Until its milestone adds splitting, `merged` is `false` and `allowed_actions` never lists `split`.
 The admin document routes are built. An upload without a `Content-Length` is 400. Uploads stay
 `queued` until the worker runs with AI on.
 `API_DOCS_ENABLED=true` serves `/docs` on the

@@ -26,6 +26,7 @@ from app.api.case_schemas import (
     ResolveRequest,
     StaffCase,
     StaffItem,
+    StaffReport,
     SubmitRequest,
     SubmittedCase,
 )
@@ -38,7 +39,7 @@ from app.services.read_cases import CaseDetail, ReadCases
 from app.services.submit_case import SubmitCase
 
 router = APIRouter(prefix="/v1/cases")
-_REPORTER_EVENTS = frozenset({"submitted", "disputed", "rated"})
+_REPORTER_EVENTS = frozenset({"submitted", "merged", "disputed", "rated"})
 
 
 def get_submit_case(request: Request) -> SubmitCase:
@@ -110,7 +111,7 @@ def _detail(found: CaseDetail) -> CitizenCase | StaffCase:
     case = found.case
     if found.view is View.CITIZEN:
         return _citizen(found)
-    reports = [_own(r) for r in found.reports]
+    reports = [StaffReport(id=r.id, **_own(r).model_dump()) for r in found.reports]
     return StaffCase.model_validate(
         _common(case)
         | {
@@ -152,7 +153,8 @@ async def submit(
     reports = [_own(r) for r in result.own_reports]
     # A repeated key can return a case that has since been rated; open the case to see that.
     return SubmittedCase.model_validate(
-        _common(result.case) | {"my_reports": reports, "my_rating": None, "can_dispute": False}
+        _common(result.case)
+        | {"my_reports": reports, "my_rating": None, "can_dispute": False, "merged": result.merged}
     )
 
 
@@ -241,3 +243,10 @@ async def dispute(
     case_id: UUID, body: DisputeRequest, user: CurrentUser, act: Actions
 ) -> CitizenCase:
     return _citizen(await act.dispute(user, case_id, body.reason))
+
+
+@router.post("/{case_id}/reports/{report_id}/split")
+async def split(
+    case_id: UUID, report_id: UUID, user: CurrentUser, act: Actions
+) -> StaffCase | CitizenCase:
+    return _detail(await act.split(user, case_id, report_id))

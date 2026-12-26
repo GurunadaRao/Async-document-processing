@@ -189,7 +189,6 @@ Two independent facts, not one status:
 
 | Item | When |
 |:--|:--|
-| How similar two reports must be to merge | measured in milestone 7b |
 | SQL for the three new tables | when their milestone is designed |
 | Routes for split, triage results and precedents | same |
 | How long citizen data is kept, and how it is removed | before real citizens |

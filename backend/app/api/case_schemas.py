@@ -126,6 +126,10 @@ class OwnReport(BaseModel):
     created_at: datetime
 
 
+class StaffReport(OwnReport):
+    id: UUID  # to split it off
+
+
 class Rating(BaseModel):
     rating: int
     comment: str | None
@@ -159,7 +163,7 @@ class CitizenCase(BaseModel):
 
 
 class SubmittedCase(CitizenCase):
-    merged: bool = False  # duplicate merging arrives with milestone 7b
+    merged: bool = False  # it joined a case that was already open
 
 
 class StaffCase(BaseModel):
@@ -177,7 +181,7 @@ class StaffCase(BaseModel):
     at_risk: bool
     escalation_level: int
     report_count: int
-    reports: list[OwnReport]  # every report's text and place, never who sent it
+    reports: list[StaffReport]  # every report's text and place, never who sent it
     draft_answer: str | None
     draft_citations: Any
     draft_state: str | None

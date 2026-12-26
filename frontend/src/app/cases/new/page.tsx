@@ -14,6 +14,7 @@ export default function NewCase() {
   const [place, setPlace] = useState<{ latitude: number; longitude: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [joined, setJoined] = useState<CitizenCase | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   // Sending the same key again cannot make a second case. An edit makes a new one.
   const key = useRef("");
@@ -42,12 +43,13 @@ export default function NewCase() {
     setError("");
     setFields({});
     try {
-      const created = await api<CitizenCase>(auth, "/v1/cases", {
+      const created = await api<CitizenCase & { merged: boolean }>(auth, "/v1/cases", {
         method: "POST",
         headers: { "Idempotency-Key": key.current },
         body: JSON.stringify({ ...form, ...place }),
       });
-      router.push(`/cases/${created.id}`);
+      if (created.merged) setJoined(created);
+      else router.push(`/cases/${created.id}`);
     } catch (e) {
       setError((e as Error).message);
       if (e instanceof ApiError) setFields(e.fields);
@@ -56,6 +58,21 @@ export default function NewCase() {
   }
 
   const problem = (name: string) => fields[name] && <small role="alert">{fields[name]}</small>;
+
+  if (joined) {
+    return (
+      <main>
+        <h1>Already reported</h1>
+        <p>
+          Your report was added to an open case about the same thing, <strong>{joined.tracking_id}</strong>. You will
+          see its resolution.
+        </p>
+        <p>
+          <Link href={`/cases/${joined.id}`}>Open the case</Link>
+        </p>
+      </main>
+    );
+  }
 
   return (
     <main>

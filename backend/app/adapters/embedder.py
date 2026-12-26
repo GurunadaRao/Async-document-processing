@@ -23,6 +23,10 @@ class GeminiEmbedder:
     async def embed_query(self, text: str) -> list[float]:
         return (await self._embed([f"task: search result | query: {text}"]))[0]
 
+    async def embed_reports(self, texts: list[str]) -> list[list[float]]:
+        """For comparing reports with each other, not for searching documents."""
+        return await self._embed([f"task: sentence similarity | query: {text}" for text in texts])
+
     async def _embed(self, texts: list[str]) -> list[list[float]]:
         body = {
             "requests": [

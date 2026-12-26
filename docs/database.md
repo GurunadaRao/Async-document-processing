@@ -25,6 +25,7 @@ erDiagram
 |:--|:--|
 | `cases` | one issue |
 | `case_reports` | one citizen's submission to it |
+| `report_embeddings` | a report's meaning, for finding duplicates |
 | `case_ratings` | one reporter's rating |
 | `case_disputes` | the reason a resolution was disputed |
 | `notifications` | one message to one user; the push queue too |

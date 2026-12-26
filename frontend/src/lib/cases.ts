@@ -52,7 +52,7 @@ export type Citation = { document_id: string; filename: string; page: number | n
 
 export type StaffCase = Summary &
   StaffFields & {
-    reports: Report[];
+    reports: (Report & { id: string })[];
     events: { action: string; actor: string; detail: { level?: number }; created_at: string }[];
     allowed_actions: string[];
     // Filled only for those who may approve an answer.

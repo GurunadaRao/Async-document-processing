@@ -125,6 +125,7 @@ async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: date
             reporters,
             rated=rating is not None,
             disputed=dispute is not None,
+            reports=len(reports),
             now=now,
         ),
         dispute=dispute,

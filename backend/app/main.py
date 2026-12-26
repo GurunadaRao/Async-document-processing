@@ -61,12 +61,12 @@ def create_app(
         RateLimiter(settings.auth_rate_limit_per_minute, clock),
     )
     store = SqlCaseStore(engine)
-    app.state.submit_case = SubmitCase(store, clock)
     app.state.read_cases = ReadCases(store, clock)
     app.state.act_on_case = ActOnCase(store, clock)
     app.state.manage_documents = ManageDocuments(SqlDocumentStore(engine), clock)
     if embedder is None and settings.ai_enabled and settings.gemini_api_key:
         embedder = GeminiEmbedder(settings.gemini_api_key)
+    app.state.submit_case = SubmitCase(store, clock, embedder)
     app.state.find_passages = FindPassages(store, SqlPassageSearch(engine), embedder, clock)
     app.state.notifications = Notifications(SqlNotificationStore(engine), clock)
     errors.install(app)

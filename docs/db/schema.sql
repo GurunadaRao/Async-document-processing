@@ -205,3 +205,16 @@ CREATE TABLE draft_jobs (
 );
 
 CREATE INDEX draft_jobs_work ON draft_jobs (created_at) WHERE status IN ('queued', 'processing');
+
+
+-- ============ Milestone 7b: duplicates ============
+
+ALTER TABLE case_reports ADD COLUMN ward text CHECK (char_length(ward) BETWEEN 1 AND 64);
+
+UPDATE case_reports r SET ward = c.ward FROM cases c WHERE c.id = r.case_id;
+
+CREATE TABLE report_embeddings (
+    report_id       uuid        PRIMARY KEY REFERENCES case_reports (id) ON DELETE CASCADE,
+    embedding       vector(768) NOT NULL,
+    embedding_model text        NOT NULL
+);

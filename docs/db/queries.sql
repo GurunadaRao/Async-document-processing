@@ -131,25 +131,32 @@ ON CONFLICT (case_id, reporter_uid) DO NOTHING
 RETURNING *;
 
 -- ---------- duplicates (milestone 7b) ----------
--- Candidates by place; the meaning comparison happens in the service.
+-- Submit transaction: reporter lock, then this one, match, then lock the matched case.
+PREPARE lock_matching (text) AS
+SELECT pg_advisory_xact_lock(hashtextextended($1, 1));  -- $1 = type and department
 
-PREPARE duplicate_candidates (text, text, double precision, double precision) AS
-SELECT c.id, r.description
+-- Place and meaning are compared in domain/duplicates.py with each case's first report.
+PREPARE duplicate_candidates (text, text, text) AS
+SELECT c.id, r.ward, r.latitude, r.longitude, e.embedding
 FROM cases c
 JOIN LATERAL (
-    SELECT description, latitude, longitude FROM case_reports
+    SELECT id, ward, latitude, longitude FROM case_reports
     WHERE case_id = c.id ORDER BY created_at LIMIT 1
 ) r ON true
-WHERE c.department = $1 AND c.type = 'problem' AND c.status <> 'resolved'
-  AND CASE
-        WHEN $3::double precision IS NULL OR r.latitude IS NULL THEN lower(c.ward) = lower($2)
-        ELSE 2 * 6371000 * asin(sqrt(
-                 power(sin(radians(r.latitude - $3) / 2), 2) +
-                 cos(radians($3)) * cos(radians(r.latitude)) *
-                 power(sin(radians(r.longitude - $4) / 2), 2))) <= 250
-      END
-ORDER BY c.created_at DESC
-LIMIT 50;
+JOIN report_embeddings e ON e.report_id = r.id AND e.embedding_model = $3
+WHERE c.type = $1 AND c.department = $2 AND c.status <> 'resolved';
+
+-- No row: resolved meanwhile, so the report gets its own case.
+PREPARE lock_unresolved (uuid) AS
+SELECT id FROM cases WHERE id = $1 AND status <> 'resolved' FOR UPDATE;
+
+PREPARE boost_priority (uuid, text, timestamptz) AS
+UPDATE cases SET priority = $2, deadline_at = $3, priority_boosted = true, updated_at = now()
+WHERE id = $1 AND type = 'problem' AND NOT priority_boosted
+RETURNING id;
+
+PREPARE move_report (uuid, uuid, uuid) AS
+UPDATE case_reports SET case_id = $3 WHERE id = $1 AND case_id = $2;
 
 -- ---------- escalation (tx: level 1, then level 2, then record the run) ----------
 -- Each statement moves the case, logs it and notifies, so none can happen without the others.

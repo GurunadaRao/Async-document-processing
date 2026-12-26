@@ -230,6 +230,17 @@ while the case is still `pending_approval` and the claim current, with a `drafte
 is no longer live needs `sources_rechecked: true`, else 409 `stale_draft`; the cited rows are locked
 for the approval. Triage (7c) takes over this queue.
 
+### Duplicates
+
+Before the submit transaction, the redacted description is embedded (task `sentence similarity`)
+with a 3 second limit. No transaction is open while the provider answers. In the transaction, a lock
+on the type and department makes two similar reports sent together become one case. `domain/` picks
+the closest unresolved case within 250 m (or the same ward) whose first report has cosine similarity
+of at least 0.91, and the case row is locked and rechecked before the report joins it. The cut-off
+comes from `python -m evaluation.duplicates`: on 28 made-up pairs the closest pair of different
+problems scored 0.899. Every embedded report is stored; a report made while AI was off is never
+matched. A split locks the case, needs 2 or more reports, and moves one to a new case.
+
 ### Triage agent
 
 Planned (milestone 7c). The agent is a fixed sequence run by `services/`, not a model choosing its
@@ -274,12 +285,15 @@ successful run.
 | The browser can use the Auth emulator, by the same guard as the API | screens can be tried without real accounts or keys |
 | Local database address is `127.0.0.1`, not `localhost` | on Windows `localhost` tries IPv6 first and each new connection waits |
 | `VMAX_DATABASE_URL`, local port 5433 | an old `.env` names a remote server in `DATABASE_URL`; port 5432 was in use |
+| The app may use a Neon database instead of the local one, set in `VMAX_DATABASE_URL` (owner) | the local container is not always running; CI and the default stay local; tests need their own database, which they empty |
 | Triage, clustering, escalation and precedents are all required (owner) | the project abstract promises them |
 | Officers approve AI text before a citizen sees it (owner) | a wrong AI answer must not reach a citizen as official |
 | The agent is a fixed pipeline without tools | predictable, testable, and complaint text cannot steer it into actions |
 | At-risk prediction is a fixed rule (owner) | no real history to train a model on |
 | Precedents are separate officer-written notes (owner) | past fixes are reused without citizen text entering the pool |
 | Duplicates are matched during submission, with a time limit | no merged-case state and no tracking ID that changes later |
+| Merge cut-off 0.91, above the measured 0.899 of different problems | a wrong merge hides a problem; a missed one only costs a second case |
+| A report stores its own ward | a split case needs the place its reporter gave |
 | At risk, overdue and severity are worked out, not stored | nothing to keep in step |
 | A precedent has its own table, not a `documents` row | it has no file, and one passage |
 | Upload routes read the body themselves, after the policy check | declared file parameters are read before any guard runs |

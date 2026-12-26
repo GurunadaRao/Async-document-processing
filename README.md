@@ -6,7 +6,8 @@ deadline, admins maintain a pool of official documents.
 **Today:** Google sign-in, access rules, the role command, and submitting, viewing, starting, resolving, answering, rating and disputing cases, changing
 priority, reassigning departments and signing out idle staff. Admins upload, replace and retire
 documents, and a worker reads them into searchable passages, and officers see the relevant ones on a case. Questions get a cited AI draft
-that an officer checks before it is sent. Users see their notifications on the website.
+that an officer checks before it is sent. A report of a problem already open nearby joins that case,
+and the commissioner can split it off. Users see their notifications on the website.
 At-risk and late cases are marked for officers and escalated by a command.
 
 ## Setup
@@ -22,6 +23,10 @@ cd backend
 uv sync --frozen
 uv run alembic upgrade head
 ```
+
+Without Docker, `VMAX_DATABASE_URL` in `.env` may name a cloud PostgreSQL with `pgvector`, such as
+Neon (`postgresql+asyncpg://…?ssl=require`). Use an empty database, and a second one for
+`TEST_DATABASE_URL`: the tests empty it.
 
 3. Check the outside services. Each line says what is still missing:
 

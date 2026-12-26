@@ -48,6 +48,7 @@ def allowed_actions(
     *,
     rated: bool,
     disputed: bool,
+    reports: int,
     now: datetime,
 ) -> list[str]:
     names = [
@@ -61,6 +62,8 @@ def allowed_actions(
             names.append("priority")
     if unresolved and can(user, Action.REASSIGN, department=case.department):
         names.append("reassign")
+    if unresolved and reports > 1 and can(user, Action.SPLIT, department=case.department):
+        names.append("split")
     if unresolved and can(user, Action.ASSIST, department=case.department):
         names.append("passages")
     if case.status is Status.RESOLVED and not rated:
