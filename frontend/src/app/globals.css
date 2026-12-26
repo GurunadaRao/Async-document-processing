@@ -35,6 +35,11 @@ form textarea {
   font: inherit;
 }
 
+form input[type="checkbox"] {
+  display: inline;
+  width: auto;
+}
+
 .cases li {
   margin-bottom: 1rem;
 }

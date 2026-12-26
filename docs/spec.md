@@ -170,7 +170,11 @@ is off or does not answer within 3 seconds, the report gets its own case **(prop
 - The same file cannot be live or queued twice.
 - Officers see relevant passages with the source document on the case page.
 - AI may draft an answer with citations (section 3). **No AI text reaches a citizen until an
-  officer approves it.** A draft citing a retired document must be checked again before approval.
+  officer approves it.** A draft citing a retired document must be checked again before approval: the officer is warned and
+  confirms that they checked the answer against current documents.
+- A question's draft is prepared in the background. Only those who may approve its answer see the
+  draft and the passages it cites. When the documents do not answer the question there is no draft,
+  and the officer writes the answer.
 
 ### Precedents
 

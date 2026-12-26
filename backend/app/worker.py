@@ -1,14 +1,19 @@
-"""The background worker: `uv run python -m app.worker`. Makes uploaded documents searchable."""
+"""The background worker: `uv run python -m app.worker`. Reads documents and drafts answers."""
 
 import asyncio
 import logging
 from datetime import UTC, datetime
 
+from app.adapters.case_repo import SqlCaseStore
 from app.adapters.db import engine
+from app.adapters.document_repo import SqlPassageSearch
+from app.adapters.draft_repo import SqlDraftStore
+from app.adapters.drafter import GeminiDrafter
 from app.adapters.embedder import GeminiEmbedder
 from app.adapters.ingestion_repo import SqlIngestionStore
 from app.adapters.parser import SubprocessParser
 from app.config import get_settings
+from app.services.draft_answer import DraftAnswer
 from app.services.ingest_document import IngestDocument
 
 IDLE_SECONDS = 5
@@ -22,22 +27,28 @@ def utc_now() -> datetime:
 async def run() -> None:
     cfg = get_settings()
     if not (cfg.ai_enabled and cfg.gemini_api_key):
-        # Documents stay queued until the worker is started with AI on.
+        # Documents and questions stay queued until the worker is started with AI on.
         logger.warning("AI is off or GEMINI_API_KEY is not set; nothing to do")
         return
-    ingest = IngestDocument(
-        SqlIngestionStore(engine()),
-        SubprocessParser(),
-        GeminiEmbedder(cfg.gemini_api_key),
+    database = engine()
+    embedder = GeminiEmbedder(cfg.gemini_api_key)
+    ingest = IngestDocument(SqlIngestionStore(database), SubprocessParser(), embedder, utc_now)
+    draft = DraftAnswer(
+        SqlDraftStore(database),
+        SqlCaseStore(database),
+        SqlPassageSearch(database),
+        embedder,
+        GeminiDrafter(cfg.gemini_api_key),
         utc_now,
     )
     logger.info("worker started")
     while True:
-        try:
-            busy = await ingest.run_once()
-        except Exception:
-            logger.exception("worker step failed")
-            busy = False
+        busy = False
+        for step in (ingest.run_once, draft.run_once):  # one of each, so neither starves
+            try:
+                busy = await step() or busy
+            except Exception:
+                logger.exception("worker step failed")
         if not busy:
             await asyncio.sleep(IDLE_SECONDS)
 

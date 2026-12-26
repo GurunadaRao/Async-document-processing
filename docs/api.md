@@ -74,7 +74,12 @@ Citizen view, for callers seeing a case as a reporter:
 
 Staff view adds `priority`, `deadline_at`, `overdue`, `at_risk`, `escalation_level`, `report_count`,
 `reports` (description, coordinates, time; no reporter identity), `draft_answer`,
-`draft_citations`, `events` and `allowed_actions`.
+`draft_citations`, `draft_state`, `draft_stale`, `events` and `allowed_actions`.
+
+The four draft fields are filled only for those who may approve the answer, else `null` (and
+`draft_stale` false). `draft_state` is `waiting`, `ready`, `none` (the documents do not answer it) or
+`failed`, and `null` for a problem or a resolved case. A citation is
+`{kind, document_id, filename, page, text}`.
 
 Staff also get `dispute` (`{reason, created_at}` or `null`).
 
@@ -86,7 +91,7 @@ A staff member's own case outside their department uses the citizen item. Lists 
 
 An event is `{action, actor, detail, created_at}`. `actor` is `officer`, `reporter` or `system`;
 uids are never returned. Actions: `submitted, started, resolved, approved, priority_changed,
-reassigned, disputed, rated, escalated, merged, split`. `detail` holds only `level`, `from` and
+reassigned, disputed, rated, escalated, drafted, merged, split`. `detail` holds only `level`, `from` and
 `to`, never free text.
 
 `allowed_actions` uses the route names: `start, resolve, approve, priority, reassign, split,
@@ -102,7 +107,7 @@ Each returns the updated case in the staff view, except dispute.
 |:--|:--|:--|:--|
 | `POST /cases/{id}/start` | none | `open` | 4 |
 | `POST /cases/{id}/resolve` | `{"resolution": "…"}` | `open`, `in_progress` | 4 |
-| `POST /cases/{id}/approve` | `{"answer": "…"}` | `pending_approval` | 4 |
+| `POST /cases/{id}/approve` | `{"answer": "…", "sources_rechecked": false}` | `pending_approval` | 4 |
 | `POST /cases/{id}/priority` | `{"priority": "high"}` | unresolved problem | 4 |
 | `POST /cases/{id}/reassign` | `{"department": "Roads"}`, not `Unassigned` | unresolved | 4 |
 | `POST /cases/{id}/dispute` | `{"reason": "…"}`, reporters only, citizen view returned | `resolved` problem, 7 days, once | 4 |

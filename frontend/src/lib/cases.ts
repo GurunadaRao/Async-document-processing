@@ -48,10 +48,17 @@ export type CitizenCase = Summary & {
   can_dispute: boolean;
 };
 
+export type Citation = { document_id: string; filename: string; page: number | null; text: string };
+
 export type StaffCase = Summary &
   StaffFields & {
     reports: Report[];
     events: { action: string; actor: string; detail: { level?: number }; created_at: string }[];
     allowed_actions: string[];
+    // Filled only for those who may approve an answer.
+    draft_answer: string | null;
+    draft_citations: Citation[] | null;
+    draft_state: "waiting" | "ready" | "none" | "failed" | null;
+    draft_stale: boolean;
     dispute: { reason: string; created_at: string } | null;
   };

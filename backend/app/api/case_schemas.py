@@ -80,6 +80,7 @@ class ApproveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     answer: Answer
+    sources_rechecked: bool = False  # required when the draft cites a retired document
 
 
 class RatingRequest(BaseModel):
@@ -179,6 +180,8 @@ class StaffCase(BaseModel):
     reports: list[OwnReport]  # every report's text and place, never who sent it
     draft_answer: str | None
     draft_citations: Any
+    draft_state: str | None
+    draft_stale: bool
     events: list[CaseEvent]
     dispute: Dispute | None
     allowed_actions: list[str]

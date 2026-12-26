@@ -6,12 +6,12 @@ from uuid import UUID
 
 from app.domain import cases
 from app.domain.cases import Priority, Rating, Status
-from app.domain.errors import Forbidden, InvalidState
-from app.domain.lifecycle import Transition
+from app.domain.errors import Forbidden, InvalidState, StaleDraft
+from app.domain.lifecycle import APPROVE, Transition
 from app.domain.notifications import Kind
 from app.domain.policy import Action, User, can
 from app.services.ports import CaseStore
-from app.services.read_cases import CaseDetail, load_detail
+from app.services.read_cases import CaseDetail, draft_is_stale, load_detail
 
 
 class ActOnCase:
@@ -22,13 +22,23 @@ class ActOnCase:
         self._clock = clock
 
     async def transition(
-        self, user: User, case_id: UUID, change: Transition, resolution: str | None = None
+        self,
+        user: User,
+        case_id: UUID,
+        change: Transition,
+        resolution: str | None = None,
+        *,
+        sources_rechecked: bool = False,
     ) -> CaseDetail:
         async with self._store.transaction() as repo:
             now = self._clock()
             case = (await load_detail(repo, user, case_id, now)).case
             if not can(user, change.action, department=case.department):
                 raise Forbidden
+            if change is APPROVE and case.status is Status.PENDING_APPROVAL:
+                # A retired source means the answer must be looked at again, whatever was sent.
+                if await draft_is_stale(repo, case) and not sources_rechecked:
+                    raise StaleDraft
             moved = await repo.change_status(
                 case_id,
                 from_statuses=change.from_statuses,

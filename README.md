@@ -5,7 +5,8 @@ deadline, admins maintain a pool of official documents.
 
 **Today:** Google sign-in, access rules, the role command, and submitting, viewing, starting, resolving, answering, rating and disputing cases, changing
 priority, reassigning departments and signing out idle staff. Admins upload, replace and retire
-documents, and a worker reads them into searchable passages, and officers see the relevant ones on a case. Users see their notifications on the website.
+documents, and a worker reads them into searchable passages, and officers see the relevant ones on a case. Questions get a cited AI draft
+that an officer checks before it is sent. Users see their notifications on the website.
 At-risk and late cases are marked for officers and escalated by a command.
 
 ## Setup
@@ -45,7 +46,8 @@ npm ci
 npm run dev        # http://localhost:3000
 ```
 
-Terminal 3, to read uploaded documents (needs `GEMINI_API_KEY`; only public documents):
+Terminal 3, the worker: it reads uploaded documents and drafts answers to questions (needs
+`GEMINI_API_KEY`; only public documents and made-up questions):
 
 ```bash
 cd backend

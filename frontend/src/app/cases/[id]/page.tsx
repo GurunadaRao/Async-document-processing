@@ -77,7 +77,9 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
     return (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       const form = Object.fromEntries(new FormData(event.currentTarget));
-      run(action, action === "rating" ? { ...form, rating: Number(form.rating) } : form);
+      if (action === "rating") run(action, { ...form, rating: Number(form.rating) });
+      else if (action === "approve") run(action, { ...form, sources_rechecked: "sources_rechecked" in form });
+      else run(action, form);
     };
   }
 
@@ -99,14 +101,8 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
           <button disabled={busy}>Resolve</button>
         </form>
       )}
-      {allowed.includes("approve") && (
-        <form onSubmit={send("approve")}>
-          <label>
-            Answer (the reporter sees this)
-            <textarea name="answer" required maxLength={4000} rows={4} />
-          </label>
-          <button disabled={busy}>Send answer</button>
-        </form>
+      {"reports" in found && allowed.includes("approve") && (
+        <Approve found={found} busy={busy} onSubmit={send("approve")} />
       )}
       {"priority" in found && allowed.includes("priority") && (
         <form onSubmit={send("priority")}>
@@ -158,6 +154,50 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
         </form>
       )}
     </>
+  );
+}
+
+const DRAFT_NOTE = {
+  waiting: "A draft is being prepared. Reload to see it, or write the answer now.",
+  none: "The documents do not answer this question. Write the answer yourself.",
+  failed: "No draft could be made. Write the answer yourself.",
+};
+
+function Approve(props: { found: StaffCase; busy: boolean; onSubmit: (e: FormEvent<HTMLFormElement>) => void }) {
+  const { draft_state: state, draft_answer: draft, draft_citations: sources, draft_stale: stale } = props.found;
+  return (
+    <form onSubmit={props.onSubmit}>
+      {state && state !== "ready" && <p>{DRAFT_NOTE[state]}</p>}
+      {draft && (
+        <>
+          <h2>Draft by AI</h2>
+          <p>Check it against its sources and edit it. The reporter sees only what you send.</p>
+          {sources?.map((source, index) => (
+            <details key={index}>
+              <summary>
+                {source.filename}
+                {source.page !== null && ` · page ${source.page}`}
+              </summary>
+              <p className="text">{source.text}</p>
+            </details>
+          ))}
+        </>
+      )}
+      <label>
+        Answer (the reporter sees this)
+        {/* The key lets a draft that arrives after a reload fill an untouched box. */}
+        <textarea key={draft ?? ""} name="answer" required maxLength={4000} rows={6} defaultValue={draft ?? ""} />
+      </label>
+      {stale && (
+        <>
+          <p role="alert">A document this draft cites has been retired or replaced.</p>
+          <label>
+            <input type="checkbox" name="sources_rechecked" required /> I checked the answer against current documents
+          </label>
+        </>
+      )}
+      <button disabled={props.busy}>Send answer</button>
+    </form>
   );
 }
 

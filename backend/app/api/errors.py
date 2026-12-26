@@ -23,6 +23,7 @@ from app.domain.errors import (
     RateLimited,
     SearchUnavailable,
     SignInUnavailable,
+    StaleDraft,
     SubmissionLimit,
     UnsupportedType,
 )
@@ -34,6 +35,7 @@ _STATUS: dict[type[DomainError], int] = {
     CaseNotFound: 404,
     NotificationNotFound: 404,
     InvalidState: 409,
+    StaleDraft: 409,
     BadUpload: 400,
     DocumentNotFound: 404,
     DocumentState: 409,

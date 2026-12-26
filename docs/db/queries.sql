@@ -385,6 +385,33 @@ SELECT id, filename, status, attempts, error, size_bytes, replaces_id, created_a
 FROM documents WHERE id = $1;
 
 -- ---------- drafts (milestone 7a) ----------
+-- queue_draft runs in the submit transaction for a question. Claim, release and fail follow the
+-- document queries, on draft_jobs.
+
+PREPARE queue_draft (uuid) AS
+INSERT INTO draft_jobs (case_id) VALUES ($1) ON CONFLICT DO NOTHING;
+
+-- Only a job whose case still waits for an answer is worth claiming.
+PREPARE claim_draft AS
+UPDATE draft_jobs
+SET status = 'processing', attempts = attempts + 1,
+    lease_expires_at = now() + interval '15 minutes', updated_at = now()
+WHERE case_id = (
+    SELECT j.case_id FROM draft_jobs j JOIN cases c ON c.id = j.case_id
+    WHERE c.status = 'pending_approval'
+      AND (j.status = 'queued' OR (j.status = 'processing' AND j.lease_expires_at < now()))
+      AND j.attempts < 3 AND j.retry_after <= now()
+    ORDER BY j.created_at
+    FOR UPDATE OF j SKIP LOCKED
+    LIMIT 1
+)
+RETURNING case_id, attempts;
+
+-- tx: finish first; if it returns no row, save nothing.
+PREPARE finish_draft (uuid, smallint) AS
+UPDATE draft_jobs SET status = 'done', lease_expires_at = NULL, updated_at = now()
+WHERE case_id = $1 AND status = 'processing' AND attempts = $2
+RETURNING case_id;
 
 PREPARE save_draft (uuid, text, jsonb) AS
 UPDATE cases SET draft_answer = $2, draft_citations = $3, updated_at = now()

@@ -217,6 +217,19 @@ retried later and never blocks a case.
 Document and complaint text is data, never instructions. The model gets no tools. Its output is
 validated against fixed values, and set a spending limit with the provider before enabling it.
 
+### Drafts for questions
+
+Submitting a question writes a `draft_jobs` row in the same transaction. The worker claims it with
+the same lease and retry rules as ingestion, except that a busy provider is
+tried again after 2 minutes, not 15: it redacts the first report, takes the 5 nearest live
+passages, and asks the draft model for `{answerable, answer, sources}` as JSON. `domain/` accepts the
+reply only if every source is one of the passages sent and the answer is 1 to 4000 characters.
+Otherwise, or when no live passage exists, the job is `done` with no draft. The draft is saved only
+while the case is still `pending_approval` and the claim current, with a `drafted` event by
+`system`. Citations keep a copy of each passage. Approving a case whose draft cites a document that
+is no longer live needs `sources_rechecked: true`, else 409 `stale_draft`; the cited rows are locked
+for the approval. Triage (7c) takes over this queue.
+
 ### Triage agent
 
 Planned (milestone 7c). The agent is a fixed sequence run by `services/`, not a model choosing its
@@ -240,6 +253,9 @@ successful run.
 
 | Decision | Reason |
 |:--|:--|
+| Drafts have their own queue table, written with the question | submitting never waits on AI; a question asked while AI is off is drafted later |
+| A draft needs at least one source among the passages sent, and none outside them | an uncited answer cannot be checked by the officer |
+| A stale draft is approved only with an explicit recheck, whatever text is sent | the server cannot tell an edited draft from a new answer |
 | One municipality, no tenant id | smaller first version |
 | PostgreSQL only (confirmed by the owner), including uploaded files | fewer services; move files out if size demands it |
 | Ingestion state lives on the document row | no broker or job table |

@@ -17,9 +17,10 @@ from app.domain.cases import (
     is_at_risk,
     is_overdue,
 )
+from app.domain.drafts import cited_documents
 from app.domain.errors import CaseNotFound
 from app.domain.lifecycle import allowed_actions
-from app.domain.policy import User, View, case_scope, view_as
+from app.domain.policy import Action, User, View, can, case_scope, view_as
 from app.services.ports import CaseRepository, CaseStore
 
 
@@ -36,6 +37,9 @@ class CaseDetail:
     dispute: Dispute | None  # the reason is for the staff view only
     caller_uid: str
     at_risk: bool  # staff view only
+    may_approve: bool  # only they see the draft and what it cites
+    draft_state: str | None  # waiting, ready, none or failed, while a question waits
+    draft_stale: bool  # it cites a document that is no longer live
 
 
 @dataclass(frozen=True)
@@ -54,6 +58,21 @@ async def _at_risk(repo: CaseRepository, case: Case, now: datetime) -> bool:
         counts.get(case.department, 0),
         now,
     )
+
+
+async def draft_is_stale(repo: CaseRepository, case: Case) -> bool:
+    """Also holds the cited documents live until the transaction ends."""
+    cited = cited_documents(case.draft_citations)
+    return bool(cited) and await repo.lock_live_documents(cited) < len(cited)
+
+
+async def _draft_state(repo: CaseRepository, case: Case) -> str | None:
+    if case.status is not Status.PENDING_APPROVAL:
+        return None
+    if case.draft_answer is not None:
+        return "ready"
+    job = await repo.draft_job(case.id)
+    return {"done": "none", "failed": "failed"}.get(job or "", "waiting")
 
 
 def _marked(row: ListedCase, counts: dict[str, int], now: datetime) -> ListedCase:
@@ -88,6 +107,10 @@ async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: date
     else:
         reports = [r for r in reports if r.reporter_uid == user.uid]
     rating = await repo.rating(case_id, user.uid) if user.uid in reporters else None
+    may_approve = view is View.STAFF and can(
+        user, Action.APPROVE_ANSWER, department=case.department
+    )
+    pending = may_approve and case.status is Status.PENDING_APPROVAL
     return CaseDetail(
         view,
         case,
@@ -107,6 +130,9 @@ async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: date
         dispute=dispute,
         caller_uid=user.uid,
         at_risk=view is View.STAFF and await _at_risk(repo, case, now),
+        may_approve=may_approve,
+        draft_state=await _draft_state(repo, case) if may_approve else None,
+        draft_stale=pending and await draft_is_stale(repo, case),
     )
 
 

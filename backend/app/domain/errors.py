@@ -84,6 +84,11 @@ class InvalidState(DomainError):
     message = "the case is not in a state that allows this"
 
 
+class StaleDraft(DomainError):
+    code = "stale_draft"
+    message = "the draft cites a retired document; check the answer and confirm"
+
+
 class DocumentNotFound(DomainError):
     code = "not_found"
     message = "no such document"

@@ -186,3 +186,22 @@ CREATE TABLE chunks (
     embedding_model text    NOT NULL,
     UNIQUE (document_id, position)
 );
+
+
+-- ============ Milestone 7a: draft queue ============
+
+CREATE TABLE draft_jobs (
+    case_id          uuid        PRIMARY KEY REFERENCES cases (id) ON DELETE CASCADE,
+    status           text        NOT NULL DEFAULT 'queued'
+        CHECK (status IN ('queued', 'processing', 'done', 'failed')),
+    attempts         smallint    NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3),
+    lease_expires_at timestamptz,
+    retry_after      timestamptz NOT NULL DEFAULT now(),
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    updated_at       timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT draft_lease_only_while_processing CHECK (
+        (status = 'processing') = (lease_expires_at IS NOT NULL)
+    )
+);
+
+CREATE INDEX draft_jobs_work ON draft_jobs (created_at) WHERE status IN ('queued', 'processing');

@@ -121,8 +121,10 @@ def _detail(found: CaseDetail) -> CitizenCase | StaffCase:
             "escalation_level": case.escalation_level,
             "report_count": len(reports),
             "reports": reports,
-            "draft_answer": case.draft_answer,
-            "draft_citations": case.draft_citations,
+            "draft_answer": case.draft_answer if found.may_approve else None,
+            "draft_citations": case.draft_citations if found.may_approve else None,
+            "draft_state": found.draft_state,
+            "draft_stale": found.draft_stale,
             "events": [_event(e) for e in found.events],
             "allowed_actions": found.allowed_actions,
             "dispute": Dispute(**asdict(found.dispute)) if found.dispute else None,
@@ -209,7 +211,10 @@ async def resolve(
 async def approve(
     case_id: UUID, body: ApproveRequest, user: CurrentUser, act: Actions
 ) -> StaffCase | CitizenCase:
-    return _detail(await act.transition(user, case_id, lifecycle.APPROVE, body.answer))
+    done = await act.transition(
+        user, case_id, lifecycle.APPROVE, body.answer, sources_rechecked=body.sources_rechecked
+    )
+    return _detail(done)
 
 
 @router.post("/{case_id}/rating", status_code=201)

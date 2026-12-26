@@ -334,6 +334,28 @@ class SqlCaseRepository:
             {"name": name, "now": now},
         )
 
+    async def queue_draft(self, case_id: UUID, now: datetime) -> None:
+        await self._conn.execute(
+            text(
+                "INSERT INTO draft_jobs (case_id, retry_after, created_at, updated_at) "
+                "VALUES (:id, :now, :now, :now) ON CONFLICT DO NOTHING"
+            ),
+            {"id": case_id, "now": now},
+        )
+
+    async def draft_job(self, case_id: UUID) -> str | None:
+        found = await self._all(
+            "SELECT status FROM draft_jobs WHERE case_id = :id", {"id": case_id}
+        )
+        return found[0]["status"] if found else None
+
+    async def lock_live_documents(self, ids: list[UUID]) -> int:
+        found = await self._all(
+            "SELECT id FROM documents WHERE id = ANY(:ids) AND status = 'ready' FOR SHARE",
+            {"ids": ids},
+        )
+        return len(found)
+
     async def notify(
         self, case_id: UUID, kind: Kind, now: datetime, audience: Audience | None = None
     ) -> None:
