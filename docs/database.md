@@ -29,6 +29,8 @@ erDiagram
 | `case_disputes` | the reason a resolution was disputed |
 | `notifications` | one message to one user; the push queue too |
 | `device_tokens` | one browser that accepts push |
+| `totp_secrets` | an authenticator app, its secret encrypted |
+| `totp_sessions` | which sign-ins have entered a code |
 | `staff` | a staff member's role, mirrored from Firebase to route notifications |
 | `case_events` | one change, never edited; also role changes |
 | `documents`, `chunks` | an upload (its file is in object storage), its searchable pieces |

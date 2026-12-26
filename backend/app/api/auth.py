@@ -38,7 +38,7 @@ def require(action: Action, *, recent_sign_in: bool = False) -> Callable[..., ob
         if not can(user, action):
             raise Forbidden
         if recent_sign_in:
-            require_recent_sign_in(user, request.app.state.clock())
+            require_recent_sign_in(user.signed_in_at, request.app.state.clock())
         return user
 
     return guard

@@ -31,11 +31,15 @@ class VerifiedToken:
     department: str | None = None
 
 
-def user_from_token(token: VerifiedToken) -> User:
+def check_sign_in(token: VerifiedToken) -> None:
     if token.provider != ALLOWED_PROVIDER:
         raise ProviderNotAllowed
     if not token.email_verified:
         raise EmailUnverified
+
+
+def user_from_token(token: VerifiedToken) -> User:
+    check_sign_in(token)
     try:
         role = Role(token.role or Role.CITIZEN)
     except ValueError:
@@ -51,6 +55,6 @@ def user_from_token(token: VerifiedToken) -> User:
     )
 
 
-def require_recent_sign_in(user: User, now: datetime) -> None:
-    if user.signed_in_at is None or now - user.signed_in_at >= RECENT_SIGN_IN:
+def require_recent_sign_in(signed_in_at: datetime | None, now: datetime) -> None:
+    if signed_in_at is None or now - signed_in_at >= RECENT_SIGN_IN:
         raise SignInTooOld

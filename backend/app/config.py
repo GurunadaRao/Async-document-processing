@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     s3_access_key_id: str = ""
     s3_secret_access_key: str = ""
 
+    totp_encryption_key: str = ""  # made by `python -m app.totp_key`
+
     gemini_api_key: str = ""
     gemini_draft_model: str = "gemini-3.5-flash"
     ai_enabled: bool = True

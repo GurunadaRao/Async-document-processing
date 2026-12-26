@@ -34,6 +34,16 @@ All routes are under `/v1`, except `GET /healthz`. The browser calls them throug
 | `POST /auth/logout` | `204`; signs the caller out on every device |
 | `GET /departments` | `{"items": ["Water", "Roads", "Sanitation", "Electricity", "Other"]}`; the form adds "Not sure", sent as `Unassigned` |
 
+Authenticator codes need a Google sign-in but no second factor:
+
+| Route | Request | Response |
+|:--|:--|:--|
+| `GET /auth/totp` | | `{enrolled, verified}` |
+| `POST /auth/totp/setup` | | `{secret, uri}`; sign-in under 1 hour old; `409` if already set up |
+| `POST /auth/totp/verify` | `{"code": "123456"}` | `204`; `422 wrong_code`, `429` after five, `409` if not set up |
+
+A staff route without the code answers `403 second_factor_required`.
+
 ## Cases
 
 `POST /cases`, with header `Idempotency-Key: <uuid>`:

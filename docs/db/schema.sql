@@ -82,6 +82,22 @@ CREATE TABLE staff (
     department text CHECK (department IN ('Water', 'Roads', 'Sanitation', 'Electricity', 'Other'))
 );
 
+CREATE TABLE totp_secrets (
+    uid          text PRIMARY KEY,
+    secret       bytea       NOT NULL, -- encrypted
+    confirmed_at timestamptz,
+    last_step    bigint      NOT NULL DEFAULT 0, -- a code works once
+    failures     smallint    NOT NULL DEFAULT 0,
+    locked_until timestamptz
+);
+
+CREATE TABLE totp_sessions (
+    uid          text        NOT NULL REFERENCES totp_secrets (uid) ON DELETE CASCADE,
+    signed_in_at timestamptz NOT NULL, -- the token's auth_time
+    verified_at  timestamptz NOT NULL,
+    PRIMARY KEY (uid, signed_in_at)
+);
+
 CREATE TABLE case_events (
     id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     case_id    uuid        REFERENCES cases (id),

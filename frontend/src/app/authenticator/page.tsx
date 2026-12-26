@@ -1,46 +1,40 @@
 "use client";
 
-import {
-  GoogleAuthProvider,
-  multiFactor,
-  reauthenticateWithPopup,
-  TotpMultiFactorGenerator,
-  type TotpSecret,
-} from "firebase/auth";
+import { GoogleAuthProvider, reauthenticateWithPopup } from "firebase/auth";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CodeForm } from "@/components/code-form";
+import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
+
+type Setup = { secret: string; uri: string };
 
 export default function Authenticator() {
   const { auth } = useSession();
   const user = auth.currentUser!; // this page renders only for a signed-in user
-  const [enrolled, setEnrolled] = useState(() =>
-    multiFactor(user).enrolledFactors.some((f) => f.factorId === TotpMultiFactorGenerator.FACTOR_ID),
-  );
-  const [secret, setSecret] = useState<TotpSecret | null>(null);
+  const [enrolled, setEnrolled] = useState<boolean | null>(null);
+  const [secret, setSecret] = useState<Setup | null>(null);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    api<{ enrolled: boolean }>(auth, "/v1/auth/totp")
+      .then((found) => setEnrolled(found.enrolled))
+      .catch((e: Error) => setError(e.message));
+  }, [auth]);
 
   async function begin() {
     setError("");
     try {
-      // Firebase enrols a factor only right after a sign-in.
+      // The API sets up an app only right after a sign-in.
       await reauthenticateWithPopup(user, new GoogleAuthProvider());
-      const session = await multiFactor(user).getSession();
-      setSecret(await TotpMultiFactorGenerator.generateSecret(session));
+      setSecret(await api<Setup>(auth, "/v1/auth/totp/setup", { method: "POST" }));
     } catch (e) {
-      const { code, message } = e as { code?: string; message: string };
-      setError(
-        code === "auth/operation-not-allowed"
-          ? "Authenticator codes are not switched on for this project."
-          : message,
-      );
+      setError((e as Error).message);
     }
   }
 
   async function finish(code: string) {
-    const assertion = TotpMultiFactorGenerator.assertionForEnrollment(secret!, code);
-    await multiFactor(user).enroll(assertion, "Authenticator app");
+    await api(auth, "/v1/auth/totp/verify", { method: "POST", body: JSON.stringify({ code }) });
     setEnrolled(true);
   }
 
@@ -51,23 +45,25 @@ export default function Authenticator() {
       </p>
       <h1>Authenticator app</h1>
       {enrolled ? (
-        <p>Set up on this account. You are asked for a code each time you sign in.</p>
+        <p>Set up on this account. Staff who need it are asked for a code each time they sign in.</p>
       ) : secret ? (
         <>
           <p>In your authenticator app, add an account and enter this setup key (time based):</p>
           <p>
-            <code className="text">{secret.secretKey}</code>
+            <code className="text">{secret.secret}</code>
           </p>
           <p>
-            <a href={secret.generateQrCodeUrl(user.email ?? user.uid, "V-MAX")}>Open in an app on this device</a>
+            <a href={secret.uri}>Open in an app on this device</a>
           </p>
           <CodeForm label="Code the app shows now" onCode={finish} />
         </>
-      ) : (
+      ) : enrolled === false ? (
         <>
           <p>Administrators, department heads and the commissioner need one before they get the role.</p>
           <button onClick={begin}>Set up</button>
         </>
+      ) : (
+        !error && <p>Loading…</p>
       )}
       {error && <p role="alert">{error}</p>}
     </main>

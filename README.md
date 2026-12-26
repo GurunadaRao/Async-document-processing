@@ -92,12 +92,14 @@ Roles: `citizen`, `junior_officer`, `dept_officer`, `dept_head`, `commissioner`,
 
 `admin`, `dept_head` and `commissioner` need an authenticator app first:
 
-1. Upgrade the Firebase project to Identity Platform (Firebase console > Authentication > Settings).
-2. From `backend/`, switch authenticator codes on once: `uv run python -m app.enable_totp`
-3. The user signs in, opens **Authenticator app**, and enters the setup key in their app.
-4. Give the role with `set_role`, as above. They are asked for a code at the next sign-in.
+1. Once, from `backend/`: `uv run python -m app.totp_key` adds the key that encrypts the
+   authenticator secrets. Restart the API.
+2. The user signs in, opens **Authenticator app**, and enters the setup key in their app.
+3. Give the role with `set_role`, as above. They are asked for a code at the next sign-in.
 
-The Auth emulator does not support authenticator codes, so this needs a real project.
+No Identity Platform upgrade is needed; the codes are V-MAX's own.
+
+This works on the Auth emulator too.
 
 ## Try it without Firebase keys
 

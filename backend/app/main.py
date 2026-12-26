@@ -16,7 +16,9 @@ from app.adapters.notification_repo import SqlNotificationStore
 from app.adapters.photos import clean_photo
 from app.adapters.precedent_repo import SqlPrecedentStore
 from app.adapters.push_repo import SqlPushStore
+from app.adapters.secret_box import SecretBox
 from app.adapters.storage import object_store
+from app.adapters.totp_repo import SqlTotpStore
 from app.api import (
     cases,
     devices,
@@ -25,6 +27,7 @@ from app.api import (
     middleware,
     notifications,
     precedents,
+    totp,
     uploads,
 )
 from app.api.routes import router
@@ -40,6 +43,7 @@ from app.services.precedents import ManagePrecedents
 from app.services.push import Devices
 from app.services.read_cases import ReadCases
 from app.services.submit_case import SubmitCase
+from app.services.totp import Totp
 from app.services.uploads import StartUpload
 from app.services.view_photo import ViewPhoto
 
@@ -76,9 +80,12 @@ def create_app(
     app.state.clock = clock
     storage = storage or object_store(settings)
     app.state.storage = storage
+    box = SecretBox(settings.totp_encryption_key) if settings.totp_encryption_key else None
+    app.state.totp = Totp(SqlTotpStore(engine), box, clock)
     app.state.authenticator = Authenticator(
         verifier or FirebaseTokenVerifier(settings),
         RateLimiter(settings.auth_rate_limit_per_minute, clock),
+        app.state.totp,
     )
     store = SqlCaseStore(engine)
     app.state.read_cases = ReadCases(store, clock)
@@ -102,6 +109,7 @@ def create_app(
     app.include_router(notifications.router)
     app.include_router(uploads.router)
     app.include_router(devices.router)
+    app.include_router(totp.router)
     return app
 
 

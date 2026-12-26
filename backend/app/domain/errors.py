@@ -38,6 +38,26 @@ class SecondFactorRequired(AuthError):
     message = "sign in with your authenticator app code"
 
 
+class WrongCode(AuthError):
+    code = "wrong_code"
+    message = "that code was not accepted; try the next one"
+
+
+class SecondFactorUnavailable(AuthError):
+    code = "unavailable"
+    message = "authenticator codes are not set up on the server"
+
+
+class AlreadyEnrolled(AuthError):
+    code = "already_enrolled"
+    message = "this account already has an authenticator app"
+
+
+class NotEnrolled(AuthError):
+    code = "not_enrolled"
+    message = "set up an authenticator app first"
+
+
 class SignInTooOld(AuthError):
     code = "sign_in_too_old"
     message = "sign in again to do this"
@@ -54,6 +74,10 @@ class RateLimited(AuthError):
     def __init__(self, retry_after: int) -> None:
         super().__init__(self.message)
         self.retry_after = retry_after
+
+
+class TooManyCodes(RateLimited):
+    message = "too many wrong codes; wait 15 minutes"
 
 
 class SubmissionLimit(RateLimited):

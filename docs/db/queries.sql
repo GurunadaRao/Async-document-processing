@@ -451,3 +451,11 @@ RETURNING *;
 PREPARE retire_precedent (uuid) AS
 UPDATE precedents SET status = 'retired', lease_expires_at = NULL, updated_at = now()
 WHERE case_id = $1 AND status <> 'retired';
+
+-- Authenticator codes: lock the row while a guess is judged.
+PREPARE totp_enrolment (text) AS
+SELECT secret, confirmed_at IS NOT NULL AS confirmed, last_step, failures, locked_until
+FROM totp_secrets WHERE uid = $1 FOR UPDATE;
+
+PREPARE totp_session (text, timestamptz, timestamptz) AS
+SELECT 1 FROM totp_sessions WHERE uid = $1 AND signed_in_at = $2 AND verified_at > $3;

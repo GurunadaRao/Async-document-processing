@@ -31,14 +31,16 @@ async def set_role(
         department = None
 
     uid = identity.uid_for(email)
-    if needs_second_factor(role) and not identity.has_second_factor(uid):
-        raise ValueError(f"{role} needs an authenticator app enrolled on the account first")
     claims = {"role": role.value}
     if department:
         claims["department"] = department
 
     # Claim only after the event is written; a failed commit is fixed by running again.
     async with engine.begin() as conn:
+        if needs_second_factor(role) and not (
+            identity.has_second_factor(uid) or await staff_repo.has_authenticator(conn, uid)
+        ):
+            raise ValueError(f"{role} needs an authenticator app enrolled on the account first")
         await staff_repo.record_role_change(conn, actor, uid, role.value, department)
         if role is Role.CITIZEN:
             await staff_repo.delete_staff(conn, uid)

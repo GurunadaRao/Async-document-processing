@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app.domain.errors import (
+    AlreadyEnrolled,
     AuthError,
     BadCursor,
     CaseNotFound,
@@ -20,19 +21,23 @@ from app.domain.errors import (
     InvalidFilename,
     InvalidState,
     InvalidToken,
+    NotEnrolled,
     NotificationNotFound,
     PhotoNotFound,
     PrecedentNotFound,
     RateLimited,
     ReportNotFound,
     SearchUnavailable,
+    SecondFactorUnavailable,
     SignInUnavailable,
     StaleDraft,
     StorageUnavailable,
     SubmissionLimit,
+    TooManyCodes,
     UnsupportedPhoto,
     UnsupportedType,
     UploadNotFound,
+    WrongCode,
 )
 
 _DEFAULT_CODES = {400: "bad_request", 404: "not_found", 405: "method_not_allowed"}
@@ -58,6 +63,11 @@ _STATUS: dict[type[DomainError], int] = {
     UnsupportedType: 415,
     InvalidFilename: 422,
     RateLimited: 429,
+    TooManyCodes: 429,
+    WrongCode: 422,
+    AlreadyEnrolled: 409,
+    NotEnrolled: 409,
+    SecondFactorUnavailable: 503,
     SubmissionLimit: 429,
     SignInUnavailable: 503,
     DatabaseUnavailable: 503,

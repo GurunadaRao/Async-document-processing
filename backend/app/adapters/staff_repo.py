@@ -6,6 +6,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 
+async def has_authenticator(conn: AsyncConnection, uid: str) -> bool:
+    found = await conn.scalar(
+        text("SELECT 1 FROM totp_secrets WHERE uid = :uid AND confirmed_at IS NOT NULL"),
+        {"uid": uid},
+    )
+    return found is not None
+
+
 async def record_role_change(
     conn: AsyncConnection, actor: str, uid: str, role: str, department: str | None
 ) -> None:

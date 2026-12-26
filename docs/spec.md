@@ -208,7 +208,8 @@ How past resolutions improve later ones, without retraining a model.
 - Every change to a case or document records who did it and when.
 - A user can sign out on all devices at once. Too many requests in a minute are refused.
 - Sign-in is with Google only and needs a verified email. Admins, department heads and the
-  commissioner also need an authenticator app code.
+  commissioner also need an authenticator app code, asked after signing in. It lasts for that
+  sign-in, at most 12 hours. Five wrong codes in a row wait 15 minutes.
 - Staff (every role except citizen) are signed out when the browser closes or after 30 minutes
   without activity.
 - Every role change records who made it, for whom, and when.

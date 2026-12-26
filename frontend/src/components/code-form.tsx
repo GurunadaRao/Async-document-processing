@@ -15,8 +15,7 @@ export function CodeForm({ label, onCode }: { label: string; onCode: (code: stri
     try {
       await onCode(code);
     } catch (e) {
-      const { code: reason, message } = e as { code?: string; message: string };
-      setError(reason === "auth/invalid-verification-code" ? "That code was not accepted." : message);
+      setError((e as Error).message);
     }
     setBusy(false);
   }

@@ -5,6 +5,7 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly fields: Record<string, string> = {},
+    readonly code = "",
   ) {
     super(message);
   }
@@ -38,7 +39,7 @@ export async function api<T>(auth: Auth, path: string, init: RequestInit = {}): 
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const message = body?.error?.message ?? `The request failed (${res.status}).`;
-    throw new ApiError(message, res.status, body?.error?.fields);
+    throw new ApiError(message, res.status, body?.error?.fields, body?.error?.code);
   }
   return body as T;
 }

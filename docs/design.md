@@ -183,12 +183,17 @@ dependency injection container.
   ends in a deny, and provides `case_scope(user)` for list queries.
 - Every request by an `admin`, `dept_head` or `commissioner` requires the TOTP second factor.
   Admin writes also require a sign-in less than 1 hour old.
-  The expected claim is `firebase.sign_in_second_factor == "totp"`; confirm it on a real token.
-- `set_role` refuses those three roles for an account with no enrolled TOTP factor, so users enrol
+- The codes are V-MAX's own (RFC 6238), not Firebase's, which needs a paid-tier upgrade. A
+  Firebase `sign_in_second_factor == "totp"` claim is still accepted. Otherwise the API looks for a
+  code entered for this sign-in: the pair (uid, `auth_time`), good for 12 hours.
+- Secrets are stored encrypted (AES-GCM, `TOTP_ENCRYPTION_KEY`, bound to the uid). A code works
+  once; five wrong codes wait 15 minutes; only a sign-in under 1 hour old can set an app up, and a
+  confirmed one is never replaced.
+- `set_role` refuses those three roles for an account with no authenticator app, so users enrol
   first, on the Authenticator app page. It shows the setup key and an `otpauth://` link, not a QR
   code (no extra library).
-- TOTP is switched on for the project once, by `python -m app.enable_totp`.
-- A lost device is reset by a server command (not yet written).
+- A lost device is reset by a server command (not yet written; until then, delete the account's
+  `totp_secrets` row).
 - For staff the browser uses session persistence and signs out after 30 idle minutes. This is a
   browser control; the API does not enforce it.
 - `set_role` writes a `role_changed` event (actor `cli:<server user>`; detail: target uid, role,
@@ -308,6 +313,7 @@ successful run.
 
 | Decision | Reason |
 |:--|:--|
+| Own authenticator codes, not Identity Platform (owner) | the upgrade asked for a payment card |
 | Script nonces from a Next.js proxy, at the cost of rendering each page per request | a fixed policy cannot allow Next's inline scripts without allowing injected ones too |
 | Triage has its own queue table, written with the case | submitting never waits on AI; a case submitted while AI is off is triaged later |
 | `gemini-3.5-flash`, not 3.8, classifies and drafts (owner) | 3.8 kept answering "busy" on the free tier |

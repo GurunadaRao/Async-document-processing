@@ -1,20 +1,16 @@
 "use client";
 
 import {
-  getMultiFactorResolver,
   GoogleAuthProvider,
   onIdTokenChanged,
   signInWithPopup,
-  TotpMultiFactorGenerator,
   type Auth,
-  type MultiFactorError,
-  type MultiFactorResolver,
 } from "firebase/auth";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { CodeForm } from "@/components/code-form";
 import { NotificationsLink } from "@/components/notifications-link";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { loadAuth } from "@/lib/firebase";
 import { leave } from "@/lib/push";
 import { forgetActivity, useStaffSession } from "@/lib/staff-session";
@@ -37,7 +33,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState("");
   // Set while Google has accepted the account and the authenticator code is still needed.
-  const [secondStep, setSecondStep] = useState<MultiFactorResolver | null>(null);
+  const [needsCode, setNeedsCode] = useState(false);
 
   useEffect(() => {
     let stop = () => {};
@@ -48,6 +44,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setAuth(loaded);
         stop = onIdTokenChanged(loaded, async (user) => {
           setError("");
+          setNeedsCode(false);
           if (!user) {
             setMe(null);
             return setChecking(false);
@@ -59,7 +56,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           } catch (e) {
             if (loaded.currentUser?.uid !== user.uid) return;
             setMe(null);
-            setError((e as Error).message);
+            if ((e as ApiError).code === "second_factor_required") setNeedsCode(true);
+            else setError((e as Error).message);
           }
           setChecking(false);
         });
@@ -79,17 +77,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   function signIn(loaded: Auth) {
     forgetActivity(); // a new sign-in starts a new idle period
     setError("");
-    signInWithPopup(loaded, new GoogleAuthProvider()).catch((e: MultiFactorError) => {
-      if (e.code !== "auth/multi-factor-auth-required") return setError(e.message);
-      setSecondStep(getMultiFactorResolver(loaded, e));
-    });
+    signInWithPopup(loaded, new GoogleAuthProvider()).catch((e: Error) => setError(e.message));
   }
 
-  async function sendCode(resolver: MultiFactorResolver, code: string) {
-    const factor = resolver.hints.find((h) => h.factorId === TotpMultiFactorGenerator.FACTOR_ID);
-    if (!factor) throw new Error("This account has no authenticator app set up.");
-    await resolver.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(factor.uid, code));
-    setSecondStep(null);
+  async function sendCode(loaded: Auth, code: string) {
+    await api(loaded, "/v1/auth/totp/verify", { method: "POST", body: JSON.stringify({ code }) });
+    setMe(await api<Me>(loaded, "/v1/auth/me"));
+    setNeedsCode(false);
   }
 
   if (auth && me) {
@@ -120,11 +114,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       {error && <p role="alert">{error}</p>}
       {checking ? (
         <p>Loading…</p>
-      ) : secondStep ? (
+      ) : needsCode && auth ? (
         <>
-          <CodeForm label="Code from your authenticator app" onCode={(code) => sendCode(secondStep, code)} />
+          <CodeForm label="Code from your authenticator app" onCode={(code) => sendCode(auth, code)} />
           <p>
-            <button onClick={() => setSecondStep(null)}>Cancel</button>
+            <button onClick={() => leave(auth)}>Cancel</button>
           </p>
         </>
       ) : (

@@ -2904,6 +2904,7 @@ dependencies = [
     { name = "alembic" },
     { name = "asyncpg" },
     { name = "boto3" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "firebase-admin" },
     { name = "httpx" },
@@ -2917,7 +2918,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "cryptography" },
     { name = "httpx" },
     { name = "moto", extra = ["server"] },
     { name = "mypy" },
@@ -2931,6 +2931,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.20.1" },
     { name = "asyncpg", specifier = ">=0.32.0" },
     { name = "boto3", specifier = ">=1.45.8" },
+    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "fastapi", specifier = ">=0.168.4" },
     { name = "firebase-admin", specifier = ">=7.8.0" },
     { name = "httpx", specifier = ">=0.28.1" },
@@ -2944,7 +2945,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "moto", extras = ["server"], specifier = ">=5.2.7" },
     { name = "mypy", specifier = ">=2.5.0" },
