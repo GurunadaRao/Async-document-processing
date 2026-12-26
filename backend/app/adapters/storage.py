@@ -94,8 +94,11 @@ class S3ObjectStore:
     async def delete(self, key: str) -> None:
         await self._call(lambda: self._client.delete_object(Bucket=self._bucket, Key=key))
 
-    async def configure(self, origin: str) -> None:
-        """Lets the website's browser upload, and clears abandoned uploads."""
+    async def configure(self, origin: str) -> bool:
+        """Lets the website's browser upload, and clears abandoned uploads.
+
+        False if the provider has no expiry rules (Filebase): abandoned uploads then stay.
+        """
         cors = {
             "CORSRules": [
                 {
@@ -119,11 +122,19 @@ class S3ObjectStore:
         await self._call(
             lambda: self._client.put_bucket_cors(Bucket=self._bucket, CORSConfiguration=cors)
         )
-        await self._call(
-            lambda: self._client.put_bucket_lifecycle_configuration(
-                Bucket=self._bucket, LifecycleConfiguration=expiry
+        try:
+            await self._call(
+                lambda: self._client.put_bucket_lifecycle_configuration(
+                    Bucket=self._bucket, LifecycleConfiguration=expiry
+                )
             )
-        )
+        except StorageUnavailable:
+            return False
+        return True
+
+    async def check_bucket(self) -> None:
+        """Fails if the bucket is missing; asking for a missing object would not."""
+        await self._call(lambda: self._client.head_bucket(Bucket=self._bucket))
 
     async def create_bucket(self) -> None:
         """For a local stand-in; a real bucket is made in the provider's console."""

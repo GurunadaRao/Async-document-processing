@@ -13,8 +13,10 @@ async def run(origin: str, create: bool) -> None:
         raise SystemExit("Set S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY in .env first.")
     if create:
         await store.create_bucket()
-    await store.configure(origin.rstrip("/"))
+    expires = await store.configure(origin.rstrip("/"))
     print(f"The bucket accepts uploads from {origin}.")
+    if not expires:
+        print("This storage cannot expire files: clear abandoned uploads under staging/ by hand.")
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ from sqlalchemy import text
 
 from app.adapters.db import engine
 from app.adapters.firebase import firebase_app, is_configured
-from app.adapters.storage import object_store
+from app.adapters.storage import S3ObjectStore, object_store
 from app.config import Settings, get_settings
 
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -49,7 +49,9 @@ async def firebase_server(cfg: Settings) -> str:
 
 async def storage(cfg: Settings) -> str:
     store = object_store(cfg)
-    await store.size("setup-check")  # a missing object is fine; bad keys or bucket are not
+    if not isinstance(store, S3ObjectStore):
+        raise RuntimeError("set S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY")
+    await store.check_bucket()
     return f"bucket {cfg.s3_bucket} answers"
 
 
