@@ -1,0 +1,41 @@
+# Phase P2. The application does not send telemetry yet; the gateway's metrics work at once.
+# Add with: -f Plan/compose.observability.yml
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.118.0
+    command: ["--config=/etc/otel.yml"]
+    volumes: ["./config/otel-collector.yml:/etc/otel.yml:ro"]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.3.2
+    volumes: ["lokidata:/loki"]
+    restart: unless-stopped
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    command: ["-config.file=/etc/tempo.yml"]
+    volumes: ["./config/tempo.yml:/etc/tempo.yml:ro"]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+    ports: ["127.0.0.1:3001:3000"]
+    volumes:
+      - ./config/grafana/datasources.yml:/etc/grafana/provisioning/datasources/vmax.yml:ro
+      - grafanadata:/var/lib/grafana
+    restart: unless-stopped
+
+volumes:
+  promdata:
+  lokidata:
+  grafanadata:

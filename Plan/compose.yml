@@ -1,0 +1,114 @@
+# The application as it is built today. Run from the repository root:
+#   docker compose --env-file Plan/.env -f Plan/compose.yml up --build
+name: vmax-prod
+
+x-backend: &backend
+  image: vmax-backend
+  environment: &backend-env
+    VMAX_DATABASE_URL: postgresql+asyncpg://vmax:${POSTGRES_PASSWORD:?set it in Plan/.env}@postgres:5432/vmax
+    FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?}
+    FIREBASE_WEB_API_KEY: ${FIREBASE_WEB_API_KEY:?}
+    FIREBASE_AUTH_DOMAIN: ${FIREBASE_AUTH_DOMAIN:?}
+    FIREBASE_APP_ID: ${FIREBASE_APP_ID:?}
+    FIREBASE_MESSAGING_SENDER_ID: ${FIREBASE_MESSAGING_SENDER_ID:-}
+    FIREBASE_VAPID_KEY: ${FIREBASE_VAPID_KEY:-}
+    FIREBASE_CREDENTIALS_PATH: /run/secrets/firebase
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    AI_ENABLED: ${AI_ENABLED:-true}
+    # The browser and the containers must reach storage by the same address: it is signed.
+    S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://host.docker.internal:9000}
+    S3_REGION: ${S3_REGION:-us-east-1}
+    S3_BUCKET: ${S3_BUCKET:-vmax}
+    S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?any value for the local stand-in}
+    S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?any value for the local stand-in}
+  secrets: [firebase]
+  extra_hosts: ["host.docker.internal:host-gateway"]
+
+services:
+  gateway:
+    image: traefik:v3.3
+    command:
+      - --entrypoints.web.address=:80
+      - --entrypoints.traefik.address=:8080 # metrics, inside the network only
+      - --providers.file.filename=/etc/traefik/routes.yml
+      - --accesslog=true
+      - --metrics.prometheus=true
+    ports: ["127.0.0.1:8080:80"]
+    volumes: ["./config/traefik.yml:/etc/traefik/routes.yml:ro"]
+    depends_on: [web, api]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../frontend
+      dockerfile: ../Plan/frontend.Dockerfile
+    environment:
+      # The origin of S3_ENDPOINT_URL, which the content security policy must allow.
+      STORAGE_ORIGIN: ${S3_ENDPOINT_URL:-http://host.docker.internal:9000}
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    build:
+      context: ../backend
+      dockerfile: ../Plan/backend.Dockerfile
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  escalate:
+    <<: *backend
+    command: ["sh", "-c", "while true; do python -m app.escalate; sleep 300; done"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: vmax
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: vmax
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "vmax"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+  # A local stand-in for a bucket. It forgets its files when it stops; use a real one in production.
+  storage:
+    image: motoserver/moto:5.1.0
+    ports: ["127.0.0.1:9000:5000"]
+
+  storage-setup:
+    <<: *backend
+    command: ["python", "-m", "app.setup_storage", "http://localhost:8080", "--create"]
+    depends_on: [storage]
+    restart: on-failure
+
+secrets:
+  firebase:
+    file: ${FIREBASE_CREDENTIALS_FILE:?path to the service account JSON, kept outside the repository}
+
+volumes:
+  pgdata:

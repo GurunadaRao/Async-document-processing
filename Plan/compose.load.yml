@@ -1,0 +1,11 @@
+# Phase P7. Against a test stack only, with AI_ENABLED=false so no model is called.
+#   docker compose --env-file Plan/.env -f Plan/compose.yml -f Plan/compose.load.yml run --rm k6
+services:
+  k6:
+    image: grafana/k6:0.55.0
+    command: ["run", "/load/smoke.js"]
+    environment:
+      BASE_URL: http://gateway
+      ID_TOKEN: ${LOAD_ID_TOKEN:-}
+    volumes: ["./load:/load:ro"]
+    profiles: ["load"]

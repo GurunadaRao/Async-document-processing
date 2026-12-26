@@ -1,0 +1,29 @@
+# Planned data stores (phases P3, P5 and P6). The application does not use them yet.
+# Add with: -f Plan/compose.data.yml
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?}", "--appendonly", "yes"]
+    volumes: ["redisdata:/data"]
+    restart: unless-stopped
+
+  neo4j:
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?at least 8 characters}
+    ports: ["127.0.0.1:7474:7474"]
+    volumes: ["neo4jdata:/data"]
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:8
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: vmax
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?}
+    volumes: ["mongodata:/data/db"]
+    restart: unless-stopped
+
+volumes:
+  redisdata:
+  neo4jdata:
+  mongodata:
