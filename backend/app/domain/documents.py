@@ -87,3 +87,4 @@ class FoundPassage:
     filename: str
     page: int | None
     text: str
+    kind: str = "document"  # or "precedent", whose id and title stand in for the file's

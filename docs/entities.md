@@ -30,7 +30,7 @@ Five areas of one backend and one database, not separate services.
 | Report embedding (planned) | a report's meaning, for finding duplicates | `report_embeddings` (new) | written once |
 | Document (planned) | an official file | `documents`, `document_files` | section 4.3 |
 | Chunk (planned) | a searchable passage of a document | `chunks` | lives with its document |
-| Precedent (planned) | an officer's general note on a fix | `precedents` (new) | section 4.4 |
+| Precedent | an officer's general note on a fix | `precedents` (new) | section 4.4 |
 | Notification (planned) | one message to one user | `notifications` | section 4.5 |
 | Device token (planned) | one browser that accepts push | `device_tokens` | deleted when rejected |
 | Job run (planned) | when a scheduled job last succeeded | `job_runs` | overwritten |
@@ -157,7 +157,7 @@ stateDiagram-v2
 
 Only `ready` is searched. `retired` is final.
 
-### 4.4 Precedent (planned)
+### 4.4 Precedent
 
 The same states, rules and worker as a document. Saving a confirmed note creates it as `queued`. A
 dispute or an admin retires it. Editing means retiring it and writing another.

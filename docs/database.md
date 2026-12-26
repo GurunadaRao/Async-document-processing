@@ -34,6 +34,7 @@ erDiagram
 | `case_events` | one change, never edited; also role changes |
 | `documents`, `document_files`, `chunks` | an upload, its bytes, its searchable pieces |
 | `job_runs` | last success of a scheduled job |
+| `precedents` | an officer's note on a fix, and its embedding |
 | `triage_runs` | the triage queue, and what the model said about a case |
 
 ## Rules the database enforces

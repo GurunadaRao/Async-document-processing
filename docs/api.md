@@ -95,7 +95,8 @@ A staff member's own case outside their department uses the citizen item. Lists 
 
 An event is `{action, actor, detail, created_at}`. `actor` is `officer`, `reporter` or `system`;
 uids are never returned. Actions: `submitted, started, resolved, approved, priority_changed,
-reassigned, disputed, rated, escalated, drafted, merged, split`. `detail` holds only `level`, `from` and
+reassigned, disputed, rated, escalated, drafted, merged, split, precedent_added,
+precedent_retired`. `detail` holds only `level`, `from` and
 `to`, never free text.
 
 Staff reports carry an `id`, used to split one off. `split` is allowed to the commissioner while the
@@ -126,6 +127,20 @@ unresolved case or a second rating is `409`.
 
 Passages: `{"items": [{"document_id", "filename", "page", "text"}]}`, at most 5, nearest first; `503`
 when AI is off or the provider cannot answer.
+
+### Precedents
+
+`POST /cases/{id}/precedent` with `{"note": "…", "confirmed": true}` returns `201` and the staff view.
+Resolved cases only, by who may resolve (problems) or approve (questions); otherwise `403`, or `409`
+if unresolved or a precedent already exists. 422 `contact_detail` for a phone number or email,
+`copied_text` for 8 words in a row from a report. `allowed_actions` lists `precedent` when it may be
+written. Staff see `precedent` as `{note, status}` or `null`; citizens never.
+
+Passages and citations carry `kind`, `document` or `precedent`. For a precedent, `document_id` is its
+id and `filename` reads `Precedent · Water`.
+
+`GET /admin/precedents` (cursor) and `POST /admin/precedents/{id}/retire` take the rules of the admin
+document routes. An item is `{id, department, note, status, created_at}`.
 
 ## Notifications
 

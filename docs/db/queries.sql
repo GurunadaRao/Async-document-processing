@@ -435,3 +435,21 @@ RETURNING id;
 -- Run in the approve transaction: fewer rows than ids given means 409 stale_draft.
 PREPARE lock_cited_documents (uuid[]) AS
 SELECT id FROM documents WHERE id = ANY($1) AND status = 'ready' FOR SHARE;
+
+
+-- ---------- precedents (milestone 7d) ----------
+-- Claim, release, fail and publish follow the document queries, on precedents.
+
+-- tx: retire a failed one, then this. No row: not resolved, or it already has one.
+PREPARE add_precedent (uuid, text, text) AS
+INSERT INTO precedents (case_id, department, note, confirmed_by)
+SELECT c.id, c.department, $2, $3 FROM cases c
+WHERE c.id = $1 AND c.status = 'resolved'
+FOR SHARE OF c
+ON CONFLICT (case_id) WHERE status <> 'retired' DO NOTHING
+RETURNING *;
+
+-- In the dispute transaction, and by an admin.
+PREPARE retire_precedent (uuid) AS
+UPDATE precedents SET status = 'retired', lease_expires_at = NULL, updated_at = now()
+WHERE case_id = $1 AND status <> 'retired';

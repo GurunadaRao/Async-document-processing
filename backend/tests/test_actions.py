@@ -45,7 +45,7 @@ def test_start_then_resolve(client: TestClient) -> None:
     assert started.json()["allowed_actions"] == ["resolve", "priority", "passages"]
     done = act(client, "head", case, "resolve", {"resolution": "  Pipe replaced "})
     assert done.json()["status"] == "resolved" and done.json()["resolution"] == "Pipe replaced"
-    assert done.json()["overdue"] is False and done.json()["allowed_actions"] == []
+    assert done.json()["overdue"] is False and done.json()["allowed_actions"] == ["precedent"]
     assert [(e["action"], e["actor"]) for e in done.json()["events"]] == [
         ("submitted", "reporter"), ("started", "officer"), ("resolved", "officer"),
     ]  # fmt: skip
@@ -146,9 +146,13 @@ def test_each_reporter_rates_once_after_resolution(client: TestClient) -> None:
 def test_a_staff_reporter_is_offered_the_rating(client: TestClient) -> None:
     case = str(submit(client, "water").json()["id"])
     act(client, "water", case, "resolve", {"resolution": "Fixed"})
-    assert view(client, "water", case).json()["allowed_actions"] == ["rating", "dispute"]
+    assert view(client, "water", case).json()["allowed_actions"] == [
+        "precedent",
+        "rating",
+        "dispute",
+    ]
     act(client, "water", case, "rating", {"rating": 5})
-    assert view(client, "water", case).json()["allowed_actions"] == ["dispute"]
+    assert view(client, "water", case).json()["allowed_actions"] == ["precedent", "dispute"]
 
 
 @pytest.mark.anyio

@@ -45,7 +45,11 @@ def request_text(question: str, passages: list[FoundPassage]) -> str:
     return json.dumps(
         {
             "question": question,
-            "passages": [{"number": n, "text": p.text} for n, p in enumerate(passages, 1)],
+            "passages": [
+                # A precedent is an officer's note on a past fix, not an official procedure.
+                {"number": n, "source": p.kind, "text": p.text}
+                for n, p in enumerate(passages, 1)
+            ],
         },
         ensure_ascii=False,
     )
@@ -68,7 +72,7 @@ def accept(reply: object, passages: list[FoundPassage]) -> Draft | None:
         answer,
         [
             {
-                "kind": "document",
+                "kind": p.kind,
                 "document_id": str(p.document_id),
                 "filename": p.filename,
                 "page": p.page,
@@ -79,7 +83,7 @@ def accept(reply: object, passages: list[FoundPassage]) -> Draft | None:
     )
 
 
-def cited_documents(citations: object) -> list[UUID]:
+def cited_sources(citations: object) -> list[UUID]:
     if not isinstance(citations, list):
         return []
-    return sorted({UUID(c["document_id"]) for c in citations if c["kind"] == "document"})
+    return sorted({UUID(c["document_id"]) for c in citations})

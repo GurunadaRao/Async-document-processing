@@ -233,3 +233,31 @@ ALTER TABLE triage_runs
     ADD COLUMN routine              boolean,
     ADD COLUMN urgency              text CHECK (urgency IN ('low', 'medium', 'high', 'critical')),
     ADD COLUMN reason               text CHECK (char_length(reason) BETWEEN 1 AND 500);
+
+
+-- ============ Milestone 7d: precedents ============
+
+CREATE TABLE precedents (
+    id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+    case_id          uuid        NOT NULL REFERENCES cases (id) ON DELETE CASCADE,
+    department       text        NOT NULL,
+    note             text        NOT NULL CHECK (char_length(note) BETWEEN 20 AND 4000),
+    status           text        NOT NULL DEFAULT 'queued'
+        CHECK (status IN ('queued', 'processing', 'ready', 'failed', 'retired')),
+    attempts         smallint    NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3),
+    lease_expires_at timestamptz,
+    retry_after      timestamptz NOT NULL DEFAULT now(),
+    confirmed_by     text        NOT NULL,
+    embedding        vector(768),
+    embedding_model  text,
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    updated_at       timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT precedent_lease_only_while_processing CHECK (
+        (status = 'processing') = (lease_expires_at IS NOT NULL)
+    ),
+    CONSTRAINT ready_has_embedding CHECK (status <> 'ready' OR embedding IS NOT NULL)
+);
+
+CREATE UNIQUE INDEX precedents_one_per_case ON precedents (case_id) WHERE status <> 'retired';
+
+CREATE INDEX precedents_work ON precedents (created_at) WHERE status IN ('queued', 'processing');

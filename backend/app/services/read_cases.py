@@ -18,10 +18,11 @@ from app.domain.cases import (
     is_at_risk,
     is_overdue,
 )
-from app.domain.drafts import cited_documents
+from app.domain.drafts import cited_sources
 from app.domain.errors import CaseNotFound
 from app.domain.lifecycle import allowed_actions
 from app.domain.policy import Action, User, View, can, case_scope, view_as
+from app.domain.precedents import Precedent
 from app.domain.triage import TriageRun, severity
 from app.services.ports import CaseRepository, CaseStore
 
@@ -44,6 +45,7 @@ class CaseDetail:
     draft_stale: bool  # it cites a document that is no longer live
     triage: TriageRun | None  # staff view only
     severity: int | None
+    precedent: Precedent | None  # staff view only
 
 
 @dataclass(frozen=True)
@@ -66,8 +68,8 @@ async def _at_risk(repo: CaseRepository, case: Case, now: datetime) -> bool:
 
 async def draft_is_stale(repo: CaseRepository, case: Case) -> bool:
     """Also holds the cited documents live until the transaction ends."""
-    cited = cited_documents(case.draft_citations)
-    return bool(cited) and await repo.lock_live_documents(cited) < len(cited)
+    cited = cited_sources(case.draft_citations)
+    return bool(cited) and await repo.lock_live_sources(cited) < len(cited)
 
 
 def _draft_state(case: Case, run: TriageRun | None) -> str | None:
@@ -114,6 +116,7 @@ async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: date
     else:
         reports = [r for r in reports if r.reporter_uid == user.uid]
     rating = await repo.rating(case_id, user.uid) if user.uid in reporters else None
+    precedent = await repo.precedent(case_id) if view is View.STAFF else None
     decides = Action.APPROVE_ANSWER if case.type is CaseType.QUESTION else Action.RESOLVE
     may_see_draft = view is View.STAFF and can(user, decides, department=case.department)
     run = await repo.triage_run(case_id) if view is View.STAFF else None
@@ -135,6 +138,7 @@ async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: date
             rated=rating is not None,
             disputed=dispute is not None,
             reports=len(reports),
+            has_precedent=precedent is not None and precedent.status != "failed",
             now=now,
         ),
         dispute=dispute,
@@ -147,6 +151,7 @@ async def load_detail(repo: CaseRepository, user: User, case_id: UUID, now: date
         and await draft_is_stale(repo, case),
         triage=run,
         severity=score,
+        precedent=precedent,
     )
 
 

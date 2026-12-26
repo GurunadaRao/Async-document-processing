@@ -69,4 +69,5 @@ export type StaffCase = Summary &
       severity: number | null;
     } | null;
     dispute: { reason: string; created_at: string } | null;
+    precedent: { note: string; status: "queued" | "processing" | "ready" | "failed" } | null;
   };

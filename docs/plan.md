@@ -23,7 +23,7 @@ The demo target is one laptop on `localhost`. Public hosting is optional.
 | 7a | AI drafts for questions | design first: when the worker drafts, and the API for it. No draft visible to a citizen before approval; a draft citing a retired document is refused | A4 | done; walkthrough with the real models on a made-up document, second factor faked |
 | 7b | Duplicate merging and split | design first: similarity measure and threshold, stored report embeddings, boost and split queries, locking. Boundaries tested | 4, A3 | done; cut-off set on made-up pairs; walkthrough with the real model, second factor faked |
 | 7c | Triage agent: classify, retrieve, score, route, draft | design first: queue, stored result, routing and staff screens. Score boundaries tested; bad model output, AI off and a person's earlier change leave the case as it was. **Third demo** | 7a, 7b, Gemini key | done; walkthrough with real models on a made-up document, second factor faked |
-| 7d | Precedent notes and indexing | design first: storage and routes. Only a confirmed note is searchable; a dispute or retirement removes it; no report text is copied | A4, 4 | |
+| 7d | Precedent notes and indexing | design first: storage and routes. Only a confirmed note is searchable; a dispute or retirement removes it; no report text is copied | A4, 4 | done; walkthrough with the real embedding model on made-up cases, second factor faked |
 | 8a | Photos | design first: storage, routes, limits. Type, size and metadata removal tested | 3 | |
 | 8b | Hardening | script CSP with nonces; upload still works; one full run from citizen to commissioner | all | |
 | 5 | Public demo hosting (optional) | the 4a walkthrough works over HTTPS; the domain is authorised in Firebase | 4a | |

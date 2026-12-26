@@ -12,6 +12,7 @@ from app.api.case_schemas import (
     ApproveRequest,
     CaseEvent,
     CaseList,
+    CasePrecedent,
     CitizenCase,
     CitizenItem,
     Dispute,
@@ -19,6 +20,7 @@ from app.api.case_schemas import (
     OwnReport,
     Passage,
     PassageList,
+    PrecedentRequest,
     PriorityRequest,
     Rating,
     RatingRequest,
@@ -144,6 +146,11 @@ def _detail(found: CaseDetail) -> CitizenCase | StaffCase:
             "draft_answer": case.draft_answer if found.may_see_draft else None,
             "draft_citations": case.draft_citations if found.may_see_draft else None,
             "triage": _triage(found),
+            "precedent": (
+                CasePrecedent(note=found.precedent.note, status=found.precedent.status)
+                if found.precedent
+                else None
+            ),
             "draft_state": found.draft_state,
             "draft_stale": found.draft_stale,
             "events": [_event(e) for e in found.events],
@@ -270,3 +277,10 @@ async def split(
     case_id: UUID, report_id: UUID, user: CurrentUser, act: Actions
 ) -> StaffCase | CitizenCase:
     return _detail(await act.split(user, case_id, report_id))
+
+
+@router.post("/{case_id}/precedent", status_code=201)
+async def write_precedent(
+    case_id: UUID, body: PrecedentRequest, user: CurrentUser, act: Actions
+) -> StaffCase | CitizenCase:
+    return _detail(await act.write_precedent(user, case_id, body.note))

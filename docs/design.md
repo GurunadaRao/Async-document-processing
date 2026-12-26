@@ -228,6 +228,14 @@ there is no draft. It is saved only while the case is unresolved and the claim c
 cites a document that is no longer live needs `sources_rechecked: true`, else 409 `stale_draft`; the
 cited rows are locked for the approval.
 
+### Precedents
+
+A confirmed note is saved `queued` with the case row locked and still resolved. The worker embeds it
+as one passage with the document lease and retry rules and marks it `ready`, only while the claim is
+current. Passage search is the nearest of live chunks and `ready` precedents together, so drafts and
+officers see both, and a draft's citation says which it is. A dispute retires the note in its own
+transaction; a draft citing a retired one is stale.
+
 ### Duplicates
 
 Before the submit transaction, the redacted description is embedded (task `sentence similarity`)

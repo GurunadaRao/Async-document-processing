@@ -47,6 +47,7 @@ export default function Documents() {
       <Upload label="Upload a PDF or DOCX file, up to 10 MB" button="Upload" onDone={changed} />
       {/* A change starts the list again. */}
       <DocumentList key={version} onChange={changed} />
+      <Precedents />
     </main>
   );
 }
@@ -138,6 +139,65 @@ function DocumentList({ onChange }: { onChange: () => void }) {
                 onDone={onChange}
               />
             )}
+          </li>
+        ))}
+      </ul>
+      {next && <button onClick={() => setCursor(next)}>More</button>}
+    </>
+  );
+}
+
+type Precedent = { id: string; department: string; note: string; status: Status; created_at: string };
+type PrecedentPage = { items: Precedent[]; next_cursor: string | null };
+
+/** Notes officers wrote after resolving cases. Search uses them like documents. */
+function Precedents() {
+  const { auth } = useSession();
+  const [cursor, setCursor] = useState("");
+  const [pages, setPages] = useState<Record<string, PrecedentPage>>({});
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
+    api<PrecedentPage>(auth, `/v1/admin/precedents${query}`)
+      .then((page) => setPages((current) => ({ ...current, [cursor]: page })))
+      .catch((e: Error) => setError(e.message));
+  }, [auth, cursor]);
+
+  async function retire(id: string) {
+    setError("");
+    try {
+      const changed = await api<Precedent>(auth, `/v1/admin/precedents/${encodeURIComponent(id)}/retire`, {
+        method: "POST",
+      });
+      setPages((current) =>
+        Object.fromEntries(
+          Object.entries(current).map(([key, page]) => [
+            key,
+            { ...page, items: page.items.map((item) => (item.id === changed.id ? changed : item)) },
+          ]),
+        ),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  const loaded = Object.values(pages);
+  const items = loaded.flatMap((page) => page.items);
+  const next = pages[cursor]?.next_cursor;
+
+  return (
+    <>
+      <h2>Precedent notes</h2>
+      {error && <p role="alert">{error}</p>}
+      {loaded.length > 0 && !items.length && <p>No precedent notes yet.</p>}
+      <ul className="cases">
+        {items.map((item) => (
+          <li key={item.id}>
+            <strong>{item.department}</strong> · {LABEL[item.status]} · {when(item.created_at)}
+            <p className="text">{item.note}</p>
+            {item.status !== "retired" && <Retire onConfirm={() => retire(item.id)} />}
           </li>
         ))}
       </ul>

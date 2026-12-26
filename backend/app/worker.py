@@ -10,9 +10,11 @@ from app.adapters.drafter import GeminiDrafter
 from app.adapters.embedder import GeminiEmbedder
 from app.adapters.ingestion_repo import SqlIngestionStore
 from app.adapters.parser import SubprocessParser
+from app.adapters.precedent_repo import SqlPrecedentStore
 from app.adapters.triage_repo import SqlTriageStore
 from app.config import get_settings
 from app.services.ingest_document import IngestDocument
+from app.services.precedents import IndexPrecedent
 from app.services.triage_case import TriageCase
 
 IDLE_SECONDS = 5
@@ -39,10 +41,15 @@ async def run() -> None:
         GeminiDrafter(cfg.gemini_api_key, model=cfg.gemini_draft_model),
         utc_now,
     )
+    precedent = IndexPrecedent(SqlPrecedentStore(database), embedder, utc_now)
     logger.info("worker started")
     while True:
         busy = False
-        for step in (ingest.run_once, triage.run_once):  # one of each, so neither starves
+        for step in (
+            ingest.run_once,
+            precedent.run_once,
+            triage.run_once,
+        ):  # one of each, so neither starves
             try:
                 busy = await step() or busy
             except Exception:

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID
 
-from app.domain import cases
+from app.domain import cases, precedents
 from app.domain.cases import NewReport, Priority, Rating, Status
 from app.domain.errors import Forbidden, InvalidState, ReportNotFound, StaleDraft
 from app.domain.lifecycle import APPROVE, Transition
@@ -110,6 +110,7 @@ class ActOnCase:
                 raise InvalidState
             await repo.add_dispute(case_id, user.uid, reason, now)
             await repo.clear_ratings(case_id)  # reporters rate the final fix
+            await repo.retire_precedent(case_id, now)  # the fix it describes did not hold
             await repo.add_event(case_id, user.uid, "disputed", now)
             await repo.notify(case_id, Kind.DISPUTED, now)
             return await load_detail(repo, user, case_id, now)
@@ -147,4 +148,18 @@ class ActOnCase:
                 await repo.restart_draft(case_id, now)  # the draft answered this report
             await repo.notify(new_id, Kind.SUBMITTED, now)
             await repo.notify(new_id, Kind.ASSIGNED, now)
+            return await load_detail(repo, user, case_id, now)
+
+    async def write_precedent(self, user: User, case_id: UUID, note: str) -> CaseDetail:
+        async with self._store.transaction() as repo:
+            now = self._clock()
+            case = (await load_detail(repo, user, case_id, now)).case
+            question = case.type is cases.CaseType.QUESTION
+            decides = Action.APPROVE_ANSWER if question else Action.RESOLVE
+            if not can(user, decides, department=case.department):
+                raise Forbidden
+            precedents.check_note(note, [r.description for r in await repo.reports(case_id)])
+            if await repo.add_precedent(case_id, user.uid, note, now) is None:
+                raise InvalidState
+            await repo.add_event(case_id, user.uid, "precedent_added", now)
             return await load_detail(repo, user, case_id, now)

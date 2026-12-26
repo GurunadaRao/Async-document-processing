@@ -195,6 +195,8 @@ How past resolutions improve later ones, without retraining a model.
   that it names no person, address or contact detail before it is indexed.
 - It joins the knowledge pool under its department, and is shown as a precedent, not an SOP.
 - A dispute retires the case's precedent. An admin may retire any precedent.
+- A note that contains a phone number or email address, or repeats 8 words in a row from a report on
+  the case, is refused. A case has one precedent at a time; to change it, an admin retires it first.
 - Citizens do not see precedents.
 
 ## 9. Privacy and security

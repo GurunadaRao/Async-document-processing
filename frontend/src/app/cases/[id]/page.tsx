@@ -79,6 +79,7 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
       const form = Object.fromEntries(new FormData(event.currentTarget));
       if (action === "rating") run(action, { ...form, rating: Number(form.rating) });
       else if (action === "approve") run(action, { ...form, sources_rechecked: "sources_rechecked" in form });
+      else if (action === "precedent") run(action, { note: form.note, confirmed: "confirmed" in form });
       else run(action, form);
     };
   }
@@ -129,6 +130,19 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
         </form>
       )}
       {allowed.includes("reassign") && <Reassign current={found.department} busy={busy} onSubmit={send("reassign")} />}
+      {allowed.includes("precedent") && (
+        <form onSubmit={send("precedent")}>
+          <h2>Precedent note</h2>
+          <label>
+            What was done that would help next time. Write it in your own words: it is searched for later cases.
+            <textarea name="note" required minLength={20} maxLength={4000} rows={4} />
+          </label>
+          <label>
+            <input type="checkbox" name="confirmed" required /> It names no person, address or contact detail
+          </label>
+          <button disabled={busy}>Save as precedent</button>
+        </form>
+      )}
       {allowed.includes("dispute") && (
         <form onSubmit={send("dispute")}>
           <h2>Not fixed?</h2>
@@ -311,6 +325,13 @@ function Reassign(props: { current: string; busy: boolean; onSubmit: (e: FormEve
   );
 }
 
+const PRECEDENT_NOTE = {
+  queued: "Waiting to be added to search. Reload to check.",
+  processing: "Being added to search. Reload to check.",
+  ready: "Searched for later cases.",
+  failed: "It could not be added to search. Write it again.",
+};
+
 function Details({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
   const staff = "reports" in found ? found : null;
   return (
@@ -346,6 +367,13 @@ function Details({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
           Your rating: {found.my_rating.rating} of 5
           {found.my_rating.comment && ` · ${found.my_rating.comment}`}
         </p>
+      )}
+      {staff?.precedent && (
+        <>
+          <h2>Precedent note</h2>
+          <p className="text">{staff.precedent.note}</p>
+          <small>{PRECEDENT_NOTE[staff.precedent.status]}</small>
+        </>
       )}
       <h2>{staff ? "Reports" : "Your report"}</h2>
       {("reports" in found ? found.reports : found.my_reports).map((report: Report, index) => (

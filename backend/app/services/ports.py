@@ -26,6 +26,7 @@ from app.domain.duplicates import Candidate
 from app.domain.ingestion import Page, Passage
 from app.domain.notifications import Audience, Kind, Notification
 from app.domain.policy import Scope
+from app.domain.precedents import Precedent, PrecedentClaim
 from app.domain.triage import Classification, TriageClaim, TriageRun
 
 
@@ -141,9 +142,21 @@ class CaseRepository(Protocol):
     async def queue_triage(self, case_id: UUID, now: datetime) -> None: ...
     async def triage_run(self, case_id: UUID) -> TriageRun | None: ...
 
-    async def lock_live_documents(self, ids: builtins.list[UUID]) -> int:
-        """How many of these are live; holds those so until the transaction ends."""
+    async def lock_live_sources(self, ids: builtins.list[UUID]) -> int:
+        """How many of these documents and precedents are live; holds those so."""
         ...
+
+    async def add_precedent(
+        self, case_id: UUID, uid: str, note: str, now: datetime
+    ) -> Precedent | None:
+        """None unless the case is resolved and has no precedent that works or may yet."""
+        ...
+
+    async def precedent(self, case_id: UUID) -> Precedent | None:
+        """The one not retired."""
+        ...
+
+    async def retire_precedent(self, case_id: UUID, now: datetime) -> None: ...
 
     async def get_case(self, case_id: UUID) -> Case | None: ...
     async def reports(self, case_id: UUID) -> list[Report]: ...
@@ -295,3 +308,29 @@ class Drafter(Protocol):
     async def generate(self, instructions: str, content: str, schema: dict[str, Any]) -> object:
         """The model's JSON reply, unchecked. Raises ProviderBusy or ProviderFailed."""
         ...
+
+
+class PrecedentRepository(Protocol):
+    """Each method that takes a claim does nothing once the claim is no longer current."""
+
+    async def get(self, precedent_id: UUID) -> Precedent | None: ...
+    async def list(self, after: Position | None, limit: int) -> builtins.list[Precedent]: ...
+    async def retire(self, precedent_id: UUID, uid: str, now: datetime) -> bool:
+        """False if it is already retired."""
+        ...
+
+    async def fail_exhausted(self, now: datetime) -> None: ...
+    async def claim(self, now: datetime, lease_until: datetime) -> PrecedentClaim | None: ...
+    async def release(
+        self, claim: PrecedentClaim, retry_after: datetime, now: datetime
+    ) -> None: ...
+    async def fail_attempt(
+        self, claim: PrecedentClaim, retry_after: datetime, now: datetime
+    ) -> None: ...
+    async def publish(
+        self, claim: PrecedentClaim, vector: builtins.list[float], model: str, now: datetime
+    ) -> bool: ...
+
+
+class PrecedentStore(Protocol):
+    def transaction(self) -> AbstractAsyncContextManager[PrecedentRepository]: ...

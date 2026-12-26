@@ -72,6 +72,21 @@ class ReportNotFound(DomainError):
     message = "no such report on this case"
 
 
+class PrecedentNotFound(DomainError):
+    code = "not_found"
+    message = "no such precedent"
+
+
+class CopiedText(DomainError):
+    code = "copied_text"
+    message = "write it in your own words; it repeats a report on this case"
+
+
+class ContactDetail(DomainError):
+    code = "contact_detail"
+    message = "remove the phone number or email address"
+
+
 class BadCursor(DomainError):
     code = "bad_request"
     message = "invalid cursor"

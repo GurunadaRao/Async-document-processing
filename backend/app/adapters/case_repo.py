@@ -12,6 +12,7 @@ from sqlalchemy import RowMapping, text
 from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from app.adapters.precedent_repo import COLUMNS as PRECEDENT_COLUMNS
 from app.domain.cases import (
     EXCERPT_CHARS,
     Case,
@@ -30,6 +31,7 @@ from app.domain.duplicates import Candidate
 from app.domain.errors import DatabaseUnavailable
 from app.domain.notifications import AUDIENCE, Audience, Kind
 from app.domain.policy import Scope, ScopeKind
+from app.domain.precedents import Precedent
 from app.domain.triage import TriageRun
 
 _AFTER = """
@@ -442,12 +444,55 @@ class SqlCaseRepository:
             values["urgency"] = Priority(values["urgency"])
         return TriageRun(**values)
 
-    async def lock_live_documents(self, ids: list[UUID]) -> int:
-        found = await self._all(
+    async def lock_live_sources(self, ids: list[UUID]) -> int:
+        documents = await self._all(
             "SELECT id FROM documents WHERE id = ANY(:ids) AND status = 'ready' FOR SHARE",
             {"ids": ids},
         )
-        return len(found)
+        precedents = await self._all(
+            "SELECT id FROM precedents WHERE id = ANY(:ids) AND status = 'ready' FOR SHARE",
+            {"ids": ids},
+        )
+        return len(documents) + len(precedents)
+
+    async def add_precedent(
+        self, case_id: UUID, uid: str, note: str, now: datetime
+    ) -> Precedent | None:
+        await self._conn.execute(  # a failed one may be written again
+            text(
+                "UPDATE precedents SET status = 'retired', updated_at = :now "
+                "WHERE case_id = :id AND status = 'failed'"
+            ),
+            {"id": case_id, "now": now},
+        )
+        # FOR SHARE makes this wait for a dispute in progress, then recheck the status.
+        found = await self._all(
+            "INSERT INTO precedents (case_id, department, note, confirmed_by, retry_after, "
+            "created_at, updated_at) SELECT c.id, c.department, CAST(:note AS text), :uid, "
+            "CAST(:now AS timestamptz), CAST(:now AS timestamptz), CAST(:now AS timestamptz) "
+            "FROM cases c WHERE c.id = :id AND c.status = 'resolved' FOR SHARE OF c "
+            "ON CONFLICT (case_id) WHERE status <> 'retired' DO NOTHING "
+            f"RETURNING {PRECEDENT_COLUMNS}",
+            {"id": case_id, "uid": uid, "note": note, "now": now},
+        )
+        return Precedent(**found[0]) if found else None
+
+    async def precedent(self, case_id: UUID) -> Precedent | None:
+        found = await self._all(
+            f"SELECT {PRECEDENT_COLUMNS} FROM precedents "
+            "WHERE case_id = :id AND status <> 'retired'",
+            {"id": case_id},
+        )
+        return Precedent(**found[0]) if found else None
+
+    async def retire_precedent(self, case_id: UUID, now: datetime) -> None:
+        await self._conn.execute(
+            text(
+                "UPDATE precedents SET status = 'retired', lease_expires_at = NULL, "
+                "updated_at = :now WHERE case_id = :id AND status <> 'retired'"
+            ),
+            {"id": case_id, "now": now},
+        )
 
     async def notify(
         self, case_id: UUID, kind: Kind, now: datetime, audience: Audience | None = None

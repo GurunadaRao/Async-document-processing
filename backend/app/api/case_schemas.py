@@ -15,6 +15,7 @@ from pydantic import (
 
 from app.domain.cases import CaseType, Priority, Status
 from app.domain.departments import DEPARTMENTS, UNASSIGNED
+from app.domain.precedents import MAX_NOTE, MIN_NOTE
 
 
 def _storable(value: str) -> str:
@@ -36,6 +37,13 @@ def _assignable(value: str) -> str:
     if value not in DEPARTMENTS:
         raise ValueError("unknown department")
     return value
+
+
+Note = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=MIN_NOTE, max_length=MAX_NOTE),
+    AfterValidator(_storable),
+]
 
 
 class SubmitRequest(BaseModel):
@@ -175,6 +183,18 @@ class Triage(BaseModel):
     severity: int | None
 
 
+class CasePrecedent(BaseModel):
+    note: str
+    status: str
+
+
+class PrecedentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    note: Note
+    confirmed: Literal[True]  # it names no person, address or contact detail
+
+
 class StaffCase(BaseModel):
     id: UUID
     tracking_id: str
@@ -196,6 +216,7 @@ class StaffCase(BaseModel):
     draft_state: str | None
     draft_stale: bool
     triage: Triage | None
+    precedent: CasePrecedent | None
     events: list[CaseEvent]
     dispute: Dispute | None
     allowed_actions: list[str]
@@ -237,6 +258,7 @@ class CaseList(BaseModel):
 
 
 class Passage(BaseModel):
+    kind: str  # document or precedent
     document_id: UUID
     filename: str
     page: int | None
