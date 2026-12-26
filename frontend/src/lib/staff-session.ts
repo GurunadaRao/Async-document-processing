@@ -1,5 +1,6 @@
-import { browserSessionPersistence, indexedDBLocalPersistence, setPersistence, signOut, type Auth } from "firebase/auth";
+import { browserSessionPersistence, indexedDBLocalPersistence, setPersistence, type Auth } from "firebase/auth";
 import { useEffect } from "react";
+import { leave } from "@/lib/push";
 
 const IDLE_MS = 30 * 60 * 1000;
 const KEY = "vmax:last-active";
@@ -24,7 +25,7 @@ export function useStaffSession(auth: Auth | null, role: string | undefined) {
     const check = () => {
       if (!expired()) return;
       forgetActivity();
-      signOut(auth);
+      leave(auth);
     };
     const touch = () => {
       if (expired()) return check();

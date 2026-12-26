@@ -261,3 +261,10 @@ CREATE TABLE precedents (
 CREATE UNIQUE INDEX precedents_one_per_case ON precedents (case_id) WHERE status <> 'retired';
 
 CREATE INDEX precedents_work ON precedents (created_at) WHERE status IN ('queued', 'processing');
+
+-- ============ Milestone 8a: object storage ============
+
+-- Files are in object storage; the database keeps their keys.
+ALTER TABLE documents ADD COLUMN storage_key text NOT NULL;
+ALTER TABLE case_reports ADD COLUMN photo_key text;
+DROP TABLE document_files;

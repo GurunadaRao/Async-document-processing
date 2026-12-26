@@ -54,11 +54,11 @@ class SqlIngestionRepository:
         row = found[0]
         return Claim(row["id"], row["attempts"], row["filename"], row["content_type"])
 
-    async def content(self, document_id: UUID) -> bytes:
+    async def storage_key(self, document_id: UUID) -> str:
         found = await self._rows(
-            "SELECT content FROM document_files WHERE document_id = :id", {"id": document_id}
+            "SELECT storage_key FROM documents WHERE id = :id", {"id": document_id}
         )
-        return bytes(found[0]["content"])
+        return str(found[0]["storage_key"])
 
     async def renew(self, claim: Claim, lease_until: datetime) -> bool:
         return bool(

@@ -12,6 +12,8 @@ export const departmentLabel = (name: string) => (name === "Unassigned" ? "Not s
 export const when = (iso: string) => new Date(iso).toLocaleString();
 
 export type Report = {
+  id: string;
+  has_photo: boolean;
   description: string;
   latitude: number | null;
   longitude: number | null;
@@ -52,7 +54,7 @@ export type Citation = { document_id: string; filename: string; page: number | n
 
 export type StaffCase = Summary &
   StaffFields & {
-    reports: (Report & { id: string })[];
+    reports: Report[];
     events: { action: string; actor: string; detail: { level?: number }; created_at: string }[];
     allowed_actions: string[];
     // Filled only for those who may approve an answer.
@@ -61,7 +63,7 @@ export type StaffCase = Summary &
     draft_state: "waiting" | "ready" | "none" | "failed" | null;
     draft_stale: boolean;
     triage: {
-      state: "waiting" | "done" | "failed";
+      state: "waiting" | "done" | "failed" | "skipped";
       suggested_department: string | null;
       route: "routine" | "site_visit" | null;
       urgency: string | null;

@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from storage_fake import STORE
 from test_cases import URL, Clock, _execute, auth
 
 from app.domain.documents import DOCX, MAX_BYTES, PDF, clean_filename, content_type_of
@@ -47,10 +48,15 @@ def upload(
     who: str = "admin",
     replaces: str | None = None,
 ) -> Any:
+    """The browser's three steps. Returns the first refusal, or the finished document."""
+    body = {"size_bytes": len(content)}
+    started = client.post(f"{PATH}/uploads", json=body, headers=auth(who))
+    if started.status_code != 201:
+        return started
+    STORE.receive(started.json()["url"], content)
     return client.post(
         PATH,
-        files={"file": (name, content, "application/octet-stream")},
-        data={"replaces_id": replaces} if replaces else None,
+        json={"upload_id": started.json()["upload_id"], "filename": name, "replaces_id": replaces},
         headers=auth(who),
     )
 
@@ -105,7 +111,7 @@ def test_only_an_admin_who_signed_in_recently(client: TestClient, clock: Clock) 
     for who in ("asha", "water", "chief"):
         assert code(upload(client, pdf(), who=who)) == (403, "forbidden"), who
         assert client.get(PATH, headers=auth(who)).status_code == 403, who
-    assert client.post(PATH, files={"file": ("a.pdf", pdf())}).status_code == 401
+    assert client.post(f"{PATH}/uploads", json={"size_bytes": 1}).status_code == 401
     document = upload(client, pdf()).json()["id"]
     assert client.post(f"{PATH}/{document}/retire", headers=auth("chief")).status_code == 403
 
@@ -131,20 +137,20 @@ def test_type_and_size(client: TestClient) -> None:
 @pytest.mark.usefixtures("empty_documents")
 def test_malformed_uploads(client: TestClient) -> None:
     admin = auth("admin")
-    assert code(client.post(PATH, json={}, headers=admin)) == (400, "bad_request")
-    extra = client.post(PATH, files={"file": ("a.pdf", pdf())}, data={"x": "1"}, headers=admin)
-    assert code(extra) == (400, "bad_request")
-    two = client.post(PATH, files=[("file", ("a.pdf", pdf())), ("file", ("b.pdf", pdf("b")))],
-                      headers=admin)  # fmt: skip
-    assert code(two) == (400, "bad_request")
-    assert code(upload(client, pdf(), replaces="not-an-id")) == (400, "bad_request")
+    assert client.post(f"{PATH}/uploads", json={}, headers=admin).status_code == 422
+    missing = {"upload_id": str(uuid.uuid4()), "filename": "a.pdf"}
+    assert code(client.post(PATH, json=missing, headers=admin)) == (404, "not_found")
+    assert upload(client, pdf(), replaces="not-an-id").status_code == 422
     assert code(upload(client, pdf(), name="x" * 260 + ".pdf")) == (422, "validation_failed")
-    chunked = client.post(
-        PATH,
-        content=iter([b"--b--"]),
-        headers=admin | {"Content-Type": "multipart/form-data; boundary=b"},
-    )
-    assert code(chunked) == (400, "bad_request")
+
+
+@database
+@pytest.mark.usefixtures("empty_documents")
+def test_the_checked_bytes_are_kept_apart_from_the_upload(client: TestClient) -> None:
+    STORE.objects.clear()
+    assert upload(client, pdf()).status_code == 202
+    [key] = STORE.objects  # the uploaded copy is gone
+    assert key.startswith("documents/") and STORE.objects[key] == pdf()
 
 
 @database

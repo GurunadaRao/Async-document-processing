@@ -5,9 +5,14 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from app.domain.documents import Claim
-from app.domain.errors import ProviderBusy, ProviderFailed, UnreadableDocument
+from app.domain.errors import (
+    ProviderBusy,
+    ProviderFailed,
+    StorageUnavailable,
+    UnreadableDocument,
+)
 from app.domain.ingestion import MAX_PASSAGES, Passage, redact, split
-from app.services.ports import Embedder, IngestionStore, Parser
+from app.services.ports import Embedder, IngestionStore, ObjectStore, Parser
 
 LEASE = timedelta(minutes=15)
 BUSY_WAIT = timedelta(minutes=15)
@@ -24,11 +29,13 @@ class IngestDocument:
         parser: Parser,
         embedder: Embedder,
         clock: Callable[[], datetime],
+        storage: ObjectStore,
     ) -> None:
         self._store = store
         self._parser = parser
         self._embedder = embedder
         self._clock = clock
+        self._storage = storage
 
     async def run_once(self) -> bool:
         """False if nothing was waiting."""
@@ -40,11 +47,11 @@ class IngestDocument:
             return False
         try:
             await self._ingest(claim)
-        except ProviderBusy:
+        except (ProviderBusy, StorageUnavailable) as exc:
             now = self._clock()
             async with self._store.transaction() as repo:
                 await repo.release(claim, now + BUSY_WAIT, now)
-            logger.warning("document %s waits: provider busy", claim.document_id)
+            logger.warning("document %s waits: %s", claim.document_id, exc.message)
         except (UnreadableDocument, ProviderFailed) as exc:
             await self._fail(claim, exc.message)
         except Exception:
@@ -60,7 +67,8 @@ class IngestDocument:
 
     async def _ingest(self, claim: Claim) -> None:
         async with self._store.transaction() as repo:
-            content = await repo.content(claim.document_id)
+            key = await repo.storage_key(claim.document_id)
+        content = await self._storage.get(key)
         pages = await self._parser.parse(content, claim.content_type)
         passages = [Passage(p.position, p.page, redact(p.text)) for p in split(pages)]
         if not passages:

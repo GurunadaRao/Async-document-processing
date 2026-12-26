@@ -48,7 +48,8 @@ given `Unassigned` as their department.
 Ward is free text of 1 to 64 characters until the owner supplies a list **(proposed)**.
 
 A report has: description (3 to 4000 characters), department category, type (`problem` or
-`question`), ward, optional coordinates and, from milestone 8, a photo. The citizen picks the
+`question`), ward, optional coordinates and, one photo (JPEG, PNG or WebP, up to
+8 MB and 40 megapixels **(proposed)**). The citizen picks the
 category and type **(proposed)**; triage (below) checks them.
 
 Each user may submit 10 reports in any 60 minutes **(proposed)**; the next is refused with 429. Tracking ID: `CMP-YYYYMMDD-XXXXXX`.
@@ -213,7 +214,9 @@ How past resolutions improve later ones, without retraining a model.
 - Every role change records who made it, for whom, and when.
 - Phone numbers and email addresses are removed from text before it goes to an AI provider.
   Citizen text never enters the knowledge pool; a precedent note is the officer's own wording.
-- Photos are stripped of location metadata.
+- Photos are stripped of location and all other metadata. A photo is seen by those who see its
+  report.
+- Files are uploaded straight to storage with an address that expires in 10 minutes.
 - The free AI service may keep and human-review what it receives. Only public documents and
   confirmed precedent notes go to it from the knowledge pool, and complaints and questions used
   with it are made-up demonstration data. AI can be switched off; cases then work without it and

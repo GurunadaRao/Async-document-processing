@@ -20,6 +20,7 @@ from app.api.case_schemas import (
     OwnReport,
     Passage,
     PassageList,
+    PhotoLink,
     PrecedentRequest,
     PriorityRequest,
     Rating,
@@ -40,6 +41,7 @@ from app.services.act_on_case import ActOnCase
 from app.services.find_passages import FindPassages
 from app.services.read_cases import CaseDetail, ReadCases
 from app.services.submit_case import SubmitCase
+from app.services.view_photo import ViewPhoto
 
 router = APIRouter(prefix="/v1/cases")
 _REPORTER_EVENTS = frozenset({"submitted", "merged", "disputed", "rated"})
@@ -65,6 +67,8 @@ Actions = Annotated[ActOnCase, Depends(get_act_on_case)]
 
 def _own(report: Report) -> OwnReport:
     return OwnReport(
+        id=report.id,
+        has_photo=report.photo_key is not None,
         description=report.description,
         latitude=report.latitude,
         longitude=report.longitude,
@@ -100,12 +104,19 @@ def _triage(found: CaseDetail) -> Triage | None:
     run = found.triage
     if run is None:
         return None
-    states: dict[str, Literal["waiting", "done", "failed"]] = {"done": "done", "failed": "failed"}
+    state: Literal["waiting", "done", "failed", "skipped"] = "waiting"
+    if run.status == "failed":
+        state = "failed"
+    elif run.status == "done":
+        # Only a case resolved before its turn finishes without the model having been asked.
+        state = "done" if run.classified else "skipped"
+    elif found.case.status is Status.RESOLVED:
+        state = "skipped"  # the worker passes over resolved cases; reopening puts it back in line
     route: Literal["routine", "site_visit"] | None = None
     if run.routine is not None:
         route = "routine" if run.routine else "site_visit"
     return Triage(
-        state=states.get(run.status, "waiting"),
+        state=state,
         suggested_department=run.suggested_department,
         route=route,
         urgency=run.urgency,
@@ -132,7 +143,7 @@ def _detail(found: CaseDetail) -> CitizenCase | StaffCase:
     case = found.case
     if found.view is View.CITIZEN:
         return _citizen(found)
-    reports = [StaffReport(id=r.id, **_own(r).model_dump()) for r in found.reports]
+    reports = [StaffReport(**_own(r).model_dump()) for r in found.reports]
     return StaffCase.model_validate(
         _common(case)
         | {
@@ -174,7 +185,8 @@ async def submit(
     user: Annotated[User, Depends(require(Action.SUBMIT))],
     submit_case: Annotated[SubmitCase, Depends(get_submit_case)],
 ) -> SubmittedCase:
-    result = await submit_case(user, idempotency_key, NewReport(**body.model_dump()))
+    report = NewReport(**body.model_dump(exclude={"photo_upload_id"}))
+    result = await submit_case(user, idempotency_key, report, body.photo_upload_id)
     if not result.created:
         response.status_code = 200
     reports = [_own(r) for r in result.own_reports]
@@ -208,6 +220,21 @@ async def get_case(
     read_cases: Annotated[ReadCases, Depends(get_read_cases)],
 ) -> StaffCase | CitizenCase:
     return _detail(await read_cases.get(user, case_id))
+
+
+def get_view_photo(request: Request) -> ViewPhoto:
+    service: ViewPhoto = request.app.state.view_photo
+    return service
+
+
+@router.get("/{case_id}/reports/{report_id}/photo")
+async def photo(
+    case_id: UUID,
+    report_id: UUID,
+    user: CurrentUser,
+    view: Annotated[ViewPhoto, Depends(get_view_photo)],
+) -> PhotoLink:
+    return PhotoLink(url=await view(user, case_id, report_id))
 
 
 def get_find_passages(request: Request) -> FindPassages:

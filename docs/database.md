@@ -16,7 +16,6 @@ erDiagram
     cases ||--o{ notifications : "announced by"
     cases ||--o{ case_events : "history"
     documents ||--o{ case_events : "history"
-    documents ||--o| document_files : "bytes"
     documents ||--o{ chunks : "split into"
     documents ||--o| documents : "replaces"
 ```
@@ -32,7 +31,7 @@ erDiagram
 | `device_tokens` | one browser that accepts push |
 | `staff` | a staff member's role, mirrored from Firebase to route notifications |
 | `case_events` | one change, never edited; also role changes |
-| `documents`, `document_files`, `chunks` | an upload, its bytes, its searchable pieces |
+| `documents`, `chunks` | an upload (its file is in object storage), its searchable pieces |
 | `job_runs` | last success of a scheduled job |
 | `precedents` | an officer's note on a fix, and its embedding |
 | `triage_runs` | the triage queue, and what the model said about a case |
@@ -58,7 +57,6 @@ updates) and the hourly limit (a per-user advisory lock).
 
 ## Deferred
 
-- Photos: columns or a table arrive with milestone 8a.
 - Vector index: search is exact until measurements say otherwise.
 - Keeping and deleting citizen data is an open question. `case_events` refuses deletion, so the
   answer must say how personal data is removed: event details must never contain it.

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { PushToggle } from "@/components/push-toggle";
 import { api } from "@/lib/api";
 import { when } from "@/lib/cases";
 import { NOTICE, type Notice, type NoticePage } from "@/lib/notifications";
@@ -37,6 +38,7 @@ export default function Notifications() {
         <Link href="/">← Cases</Link>
       </p>
       <h1>Notifications</h1>
+      <PushToggle />
       {error && <p role="alert">{error}</p>}
       {!loaded.length && !error && <p>Loading…</p>}
       {loaded.length > 0 && !items.length && <p>Nothing yet.</p>}

@@ -82,7 +82,7 @@ problem, else `null` (and `draft_stale` false). `draft_state` is `waiting`, `rea
 `{kind, document_id, filename, page, text}`.
 
 Staff also get `triage`, `null` for a case never queued: `{state, suggested_department, route,
-urgency, reason, severity}`. `state` is `waiting`, `done` or `failed`; `route` is `routine` or
+urgency, reason, severity}`. `state` is `waiting`, `done`, `failed` or `skipped` (resolved before its turn); `route` is `routine` or
 `site_visit`; the other fields are `null` until the case is classified, or if the reply was refused.
 
 Staff also get `dispute` (`{reason, created_at}` or `null`).
@@ -152,7 +152,22 @@ document routes. An item is `{id, department, note, status, created_at}`.
 | `DELETE /devices` | `{"token": "…"}` | `204`; called at sign-out |
 
 Users reach only their own notifications and devices. A push contains `{case_id, tracking_id, kind}`.
-The list and read routes are built; the device routes and push are not.
+A user keeps at most 10 devices. Signing out everywhere forgets them all. The website registers a
+browser from its Notifications page.
+
+## Uploads
+
+An upload slot is `{upload_id, url, headers, expires_at}`. Send the file with
+`PUT url` and exactly those headers, without the `Authorization` header, then finish.
+
+| Route | Request | Response |
+|:--|:--|:--|
+| `POST /uploads/photos` | `{content_type, size_bytes}`: `image/jpeg`, `image/png` or `image/webp`, up to 8 MB | `201` upload slot |
+| `GET /cases/{id}/reports/{report_id}/photo` | | `{url}`, valid 5 minutes; 404 unless the caller may read that report |
+
+`POST /cases` takes an optional `photo_upload_id`. Each report in a case view has `id` and
+`has_photo`. Errors: 404 `not_found` (nothing was uploaded), 413 `file_too_large`,
+415 `unsupported_type`, 503 `unavailable` (no storage).
 
 ## Admin documents
 
@@ -160,7 +175,8 @@ All need the `admin` role and a second factor; writes need a sign-in under 1 hou
 
 | Route | Request | Response |
 |:--|:--|:--|
-| `POST /admin/documents` | multipart: `file`, optional `replaces_id` | `202` document |
+| `POST /admin/documents/uploads` | `{size_bytes}` | `201` upload slot |
+| `POST /admin/documents` | `{upload_id, filename, replaces_id?}`, after the `PUT` | `202` document |
 | `GET /admin/documents` | cursor | list of documents |
 | `GET /admin/documents/{id}` | | document plus `passages: [{position, page, text}]` |
 | `POST /admin/documents/{id}/retire` | | document |

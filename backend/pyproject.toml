@@ -5,13 +5,14 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
+    "boto3>=1.45.8",
     "fastapi>=0.168.4",
     "firebase-admin>=7.8.0",
     "httpx>=0.28.1",
+    "pillow>=13.0.0",
     "pydantic-settings>=2.16.4",
     "pypdf>=7.4.2",
     "python-docx>=1.2.0",
-    "python-multipart>=0.0.37",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]>=0.58.0",
 ]
@@ -20,6 +21,7 @@ dependencies = [
 dev = [
     "cryptography>=51.0.1",
     "httpx>=0.28.1",
+    "moto[server]>=5.2.7",
     "mypy>=2.5.0",
     "pyjwt>=2.15.1",
     "pytest>=9.2.0",
@@ -43,5 +45,5 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B", "ASYNC", "RUF"]
 
 [[tool.mypy.overrides]]
-module = ["firebase_admin.*"]
+module = ["firebase_admin.*", "boto3.*", "botocore.*"]
 ignore_missing_imports = true

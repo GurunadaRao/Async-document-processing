@@ -11,6 +11,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import create_async_engine
+from storage_fake import STORE
 from test_cases import URL, Clock, _execute, auth
 from test_documents import PATH, code, pdf, upload
 
@@ -162,7 +163,11 @@ async def work(
 ) -> bool:
     engine = create_async_engine(URL)
     ingest = IngestDocument(
-        SqlIngestionStore(engine), parser or FakeParser(), embedder or FakeEmbedder(), clock
+        SqlIngestionStore(engine),
+        parser or FakeParser(),
+        embedder or FakeEmbedder(),
+        clock,
+        STORE,
     )
     try:
         return await ingest.run_once()

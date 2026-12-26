@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import create_async_engine
+from storage_fake import STORE
 from test_actions import act, code, new_case, question
 from test_cases import PEOPLE, URL, Clock, NameVerifier, auth, view
 from test_ingestion import later, sql
@@ -63,7 +64,9 @@ def client(clock: Clock, embedder: QueryEmbedder) -> Iterator[TestClient]:
     PEOPLE["head"] = ("dept_head", "Water")
     sql("TRUNCATE documents CASCADE")
     settings = Settings(_env_file=None, vmax_database_url=URL, auth_rate_limit_per_minute=1000)
-    app = create_app(settings, verifier=NameVerifier(), clock=clock, embedder=embedder)
+    app = create_app(
+        settings, verifier=NameVerifier(), clock=clock, storage=STORE, embedder=embedder
+    )
     with TestClient(app) as client:
         yield client
 

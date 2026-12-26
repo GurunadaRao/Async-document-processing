@@ -5,7 +5,6 @@ import {
   GoogleAuthProvider,
   onIdTokenChanged,
   signInWithPopup,
-  signOut,
   TotpMultiFactorGenerator,
   type Auth,
   type MultiFactorError,
@@ -17,6 +16,7 @@ import { CodeForm } from "@/components/code-form";
 import { NotificationsLink } from "@/components/notifications-link";
 import { api } from "@/lib/api";
 import { loadAuth } from "@/lib/firebase";
+import { leave } from "@/lib/push";
 import { forgetActivity, useStaffSession } from "@/lib/staff-session";
 
 type Me = { uid: string; email: string | null; role: string; department: string | null };
@@ -96,14 +96,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return (
       <SessionContext value={{ auth, me }}>
         <header>
-          <span>
+          <Link href="/" className="brand">
+            V-MAX
+          </Link>
+          <span className="who">
             {me.email} · {me.role}
             {me.department && ` · ${me.department}`}
           </span>
           <NotificationsLink auth={auth} />
           {me.role === "admin" && <Link href="/documents">Documents</Link>}
           <Link href="/authenticator">Authenticator app</Link>
-          <button onClick={() => signOut(auth)}>Sign out</button>
+          <button onClick={() => leave(auth)}>Sign out</button>
         </header>
         {/* A different user must not see what the previous one loaded. */}
         <div key={me.uid}>{children}</div>

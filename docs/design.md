@@ -8,8 +8,8 @@ Entities and lifecycles: [entities.md](entities.md).
 
 Next.js frontend; FastAPI backend; Firebase Auth; PostgreSQL with pgvector (milestone 2);
 SQLAlchemy async, asyncpg and Alembic. One API process, one ingestion worker, one scheduled
-command. Firebase Cloud Messaging for push. Google Gemini (free tier) for AI. No message broker,
-search engine, graph store or object store. The worker ingests documents, triages cases and sends
+command. Firebase Cloud Messaging for push. Google Gemini (free tier) for AI. Files are in object storage
+through the S3 API. No message broker, search engine or graph store. The worker ingests documents, triages cases and sends
 pushes.
 
 ```mermaid
@@ -20,6 +20,9 @@ flowchart LR
     A --> P[(PostgreSQL + pgvector)]
     W[Ingestion worker] --> P
     E[Escalation command] --> P
+    B -->|signed PUT and GET| S[(Object storage)]
+    A --> S
+    W --> S
     W --> M[Gemini]
     A --> M
     W --> C[FCM]
@@ -28,6 +31,16 @@ flowchart LR
 
 The browser calls `/v1/*` on the Next.js server, which rewrites to `API_URL` (default
 `http://127.0.0.1:8000`). Treat `API_URL` as a build-time setting.
+
+`frontend/src/proxy.ts` sets a content security policy on every page, with a new script nonce each
+time, so pages are rendered per request. The browser may reach the site itself, Google sign-in and
+messaging, and file storage. Set `STORAGE_ORIGIN` (read at run time, default
+`http://127.0.0.1:9000`) to the storage endpoint's origin, or uploads and photos are blocked.
+`npm run start` against the Auth emulator also needs
+`AUTH_EMULATOR_ORIGIN=http://127.0.0.1:9099`; `npm run dev` allows that address by itself.
+
+Browser push: the Notifications page asks for permission, `public/sw.js` shows the message, and
+signing out removes the browser's token.
 
 ### Layers
 
@@ -96,7 +109,9 @@ stateDiagram-v2
 
 Notifications: the change and its `notifications` rows commit together; the worker then sends
 them through FCM, retrying up to 3 times and deleting tokens FCM rejects. A user with no device,
-or at least one successful send, counts as pushed. Pushing and ingestion run as separate tasks, so
+or at least one successful send, counts as pushed. The message is data only, for the browser's service
+worker to show; the worker sends only when Firebase credentials are set. A user keeps 10 devices at
+most. Pushing and ingestion run as separate tasks, so
 a large document cannot delay a push. The browser needs a
 service worker, permission and HTTPS (localhost excepted); iPhones receive push only for a site
 added to the Home Screen.
@@ -184,6 +199,24 @@ dependency injection container.
   A wrong status returns 409.
 
 ## 7. Ingestion and retrieval
+
+### Direct upload
+
+1. The browser asks the API for an upload address, giving the size (and a photo's type). The API
+   checks the policy and the limit and signs a `PUT` to `staging/{hash of uid}/{upload id}`, good for
+   10 minutes, with the length signed into it.
+2. The browser sends the file to storage. It never passes through the API or Next.js.
+3. The browser finishes: `POST /admin/documents` for a document, or the case submission for a
+   photo. The API reads the staged file, checks it, and writes the checked bytes under a new key
+   (`documents/…`, `photos/…`) that no upload address was ever signed for. The staged copy is
+   deleted; the bucket removes abandoned ones after a day.
+
+The staging key holds the uploader's identity, so one user cannot finish another's upload. A photo
+is decoded and saved again as a JPEG, which drops all metadata. The original is never shown. Photos
+are read through addresses signed for 5 minutes, only by those who may read that report. A retired
+document keeps its file. Without a configured bucket these routes answer 503 and the rest works.
+
+### Documents
 
 - States: `queued`, `processing`, `ready`, `failed`, `retired`.
 - The worker claims a row with `FOR UPDATE SKIP LOCKED`, increments `attempts` and takes a
@@ -275,13 +308,16 @@ successful run.
 
 | Decision | Reason |
 |:--|:--|
+| Script nonces from a Next.js proxy, at the cost of rendering each page per request | a fixed policy cannot allow Next's inline scripts without allowing injected ones too |
 | Triage has its own queue table, written with the case | submitting never waits on AI; a case submitted while AI is off is triaged later |
 | `gemini-3.5-flash`, not 3.8, classifies and drafts (owner) | 3.8 kept answering "busy" on the free tier |
 | Triage may lower a priority but not push a deadline later | an automatic change only ever shortens a deadline |
 | A draft needs at least one source among the passages sent, and none outside them | an uncited answer cannot be checked by the officer |
 | A stale draft is approved only with an explicit recheck, whatever text is sent | the server cannot tell an edited draft from a new answer |
 | One municipality, no tenant id | smaller first version |
-| PostgreSQL only (confirmed by the owner), including uploaded files | fewer services; move files out if size demands it |
+| PostgreSQL for all records; files in object storage, uploaded with signed addresses (owner) | files do not pass through the app or grow the database. Replaces "PostgreSQL only" |
+| The S3 API, not one provider's SDK | the provider can be chosen or changed by settings |
+| Upload length is signed, and checked again when the upload is finished | a `PUT` address is the one form every S3 provider supports |
 | Ingestion state lives on the document row | no broker or job table |
 | Roles assigned by a server command | no admin token to leak |
 | Gemini free tier for embeddings and drafts (owner: free cloud AI) | no cost; see section 8 for the data rule |
@@ -309,8 +345,6 @@ successful run.
 | A report stores its own ward | a split case needs the place its reporter gave |
 | At risk, overdue and severity are worked out, not stored | nothing to keep in step |
 | A precedent has its own table, not a `documents` row | it has no file, and one passage |
-| Upload routes read the body themselves, after the policy check | declared file parameters are read before any guard runs |
-| `proxyClientMaxBodySize` is 11 MB in Next | its 10 MB default cuts off a full-size upload |
 | An overloaded or unreachable provider counts as a rate limit | the document is not at fault, so no attempt is used |
 | Officers ask for passages with a button; the question is the first report, redacted | no AI call, and no text sent, unless someone wants it |
 | The parser child gets an empty environment and blocked sockets; its memory limit is Linux only | the block is inside Python, not an OS sandbox; a real one needs a container |

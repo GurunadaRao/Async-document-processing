@@ -39,7 +39,8 @@ class NewDocument:
     filename: str
     content_type: str
     sha256: str
-    content: bytes
+    size_bytes: int
+    storage_key: str
     replaces_id: UUID | None
 
 

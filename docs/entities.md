@@ -28,7 +28,7 @@ Five areas of one backend and one database, not separate services.
 | Case event | one change, and who made it | `case_events` | append only |
 | Triage run (planned) | the agent's work on one case | `triage_runs` (new) | section 4.2 |
 | Report embedding (planned) | a report's meaning, for finding duplicates | `report_embeddings` (new) | written once |
-| Document (planned) | an official file | `documents`, `document_files` | section 4.3 |
+| Document (planned) | an official file | `documents`, its file in object storage | section 4.3 |
 | Chunk (planned) | a searchable passage of a document | `chunks` | lives with its document |
 | Precedent | an officer's general note on a fix | `precedents` (new) | section 4.4 |
 | Notification (planned) | one message to one user | `notifications` | section 4.5 |

@@ -6,12 +6,12 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api import cursor
 from app.api.auth import require
-from app.api.upload import read_upload
-from app.domain.documents import Document, DocumentStatus
+from app.api.uploads import Slot, Start, slot
+from app.domain.documents import MAX_BYTES, Document, DocumentStatus
 from app.domain.policy import Action, User
 from app.services.manage_documents import ManageDocuments
 
@@ -49,24 +49,30 @@ def _body(document: Document) -> DocumentBody:
     return DocumentBody(**asdict(document))
 
 
-_FORM = {
-    "type": "object",
-    "required": ["file"],
-    "properties": {
-        "file": {"type": "string", "format": "binary"},
-        "replaces_id": {"type": "string", "format": "uuid"},
-    },
-}
+class DocumentUploadRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    size_bytes: Annotated[int, Field(ge=1)]
 
 
-@router.post(
-    "",
-    status_code=202,
-    openapi_extra={"requestBody": {"content": {"multipart/form-data": {"schema": _FORM}}}},
-)
-async def upload(request: Request, user: Writer, documents: Documents) -> DocumentBody:
-    filename, content, replaces_id = await read_upload(request)
-    return _body(await documents.upload(user, filename, content, replaces_id))
+class NewDocumentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    upload_id: UUID
+    filename: Annotated[str, Field(max_length=1000)]
+    replaces_id: UUID | None = None
+
+
+@router.post("/uploads", status_code=201)
+async def start_upload(body: DocumentUploadRequest, user: Writer, start: Start) -> Slot:
+    # The type is decided later from the file's own bytes, so none is asked for here.
+    return slot(start(user, "application/octet-stream", body.size_bytes, MAX_BYTES))
+
+
+@router.post("", status_code=202)
+async def upload(body: NewDocumentRequest, user: Writer, documents: Documents) -> DocumentBody:
+    found = await documents.upload(user, body.upload_id, body.filename, body.replaces_id)
+    return _body(found)
 
 
 @router.get("")

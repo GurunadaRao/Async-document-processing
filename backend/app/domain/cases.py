@@ -85,6 +85,7 @@ class Report:
     latitude: float | None
     longitude: float | None
     created_at: datetime
+    photo_key: str | None = None  # where the photo is stored; never sent to a browser
 
 
 @dataclass(frozen=True)

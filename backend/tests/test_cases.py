@@ -11,8 +11,9 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import create_async_engine
+from storage_fake import STORE
 
 from app.adapters.case_repo import SqlCaseStore
 from app.config import Settings
@@ -101,7 +102,9 @@ def clock() -> Clock:
 @pytest.fixture
 def client(clock: Clock) -> Iterator[TestClient]:
     settings = Settings(_env_file=None, vmax_database_url=URL, auth_rate_limit_per_minute=1000)
-    with TestClient(create_app(settings, verifier=NameVerifier(), clock=clock)) as client:
+    with TestClient(
+        create_app(settings, verifier=NameVerifier(), clock=clock, storage=STORE)
+    ) as client:
         yield client
 
 
@@ -303,7 +306,10 @@ def test_bad_requests(client: TestClient) -> None:
 
 
 def test_an_unreachable_database_is_503() -> None:
-    settings = Settings(_env_file=None, vmax_database_url=URL.replace(":5433", ":1"))
+    nothing = make_url(URL).set(host="127.0.0.1", port=1)  # no server listens there
+    settings = Settings(
+        _env_file=None, vmax_database_url=nothing.render_as_string(hide_password=False)
+    )
     with TestClient(create_app(settings, verifier=NameVerifier())) as client:
         response = client.get("/v1/cases", headers=auth("asha"))
     assert response.status_code == 503

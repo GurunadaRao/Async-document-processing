@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, upload } from "@/lib/api";
 import { departmentLabel, type CitizenCase } from "@/lib/cases";
 import { useSession } from "@/lib/session";
+
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024; // the server enforces this; checking here saves the upload
 
 export default function NewCase() {
   const { auth } = useSession();
@@ -37,16 +39,23 @@ export default function NewCase() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = Object.fromEntries(new FormData(event.currentTarget));
+    const data = new FormData(event.currentTarget);
+    const photo = data.get("photo") as File;
+    data.delete("photo");
+    const form = Object.fromEntries(data);
+    if (photo.size > MAX_PHOTO_BYTES) return setError("The photo is over 8 MB.");
     key.current ||= crypto.randomUUID();
     setBusy(true);
     setError("");
     setFields({});
     try {
+      const photo_upload_id = photo.size
+        ? await upload(auth, "/v1/uploads/photos", photo, { content_type: photo.type })
+        : null;
       const created = await api<CitizenCase & { merged: boolean }>(auth, "/v1/cases", {
         method: "POST",
         headers: { "Idempotency-Key": key.current },
-        body: JSON.stringify({ ...form, ...place }),
+        body: JSON.stringify({ ...form, ...place, photo_upload_id }),
       });
       if (created.merged) setJoined(created);
       else router.push(`/cases/${created.id}`);
@@ -111,6 +120,10 @@ export default function NewCase() {
           Description
           <textarea name="description" required minLength={3} maxLength={4000} rows={6} />
           {problem("description")}
+        </label>
+        <label>
+          Photo (optional, up to 8 MB). Its location data is removed.
+          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" />
         </label>
         <p>
           <button type="button" onClick={locate}>

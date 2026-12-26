@@ -4,8 +4,8 @@ Citizen grievance redressal for one municipality: citizens report, officers reso
 deadline, admins maintain a pool of official documents.
 
 **Today:** Google sign-in, access rules, the role command, and submitting, viewing, starting, resolving, answering, rating and disputing cases, changing
-priority, reassigning departments and signing out idle staff. Admins upload, replace and retire
-documents, and a worker reads them into searchable passages, and officers see the relevant ones on a case. An AI agent scores and routes new cases; questions and routine
+priority, reassigning departments and signing out idle staff. A report may carry a photo. Admins upload, replace and retire
+documents; files go straight to object storage, and a worker reads them into searchable passages, and officers see the relevant ones on a case. An AI agent scores and routes new cases; questions and routine
 problems get a cited draft that an officer checks. A report of a problem already open nearby joins that case,
 and the commissioner can split it off. After resolving a case the officer can save a precedent note,
 which is searched like a document for later cases. Users see their notifications on the website.
@@ -29,6 +29,13 @@ Without Docker, `VMAX_DATABASE_URL` in `.env` may name a cloud PostgreSQL with `
 Neon (`postgresql+asyncpg://…?ssl=require`). Use an empty database, and a second one for
 `TEST_DATABASE_URL`: the tests empty it.
 
+Files need an S3-compatible bucket: fill in the `S3_` lines, then allow the website to upload to
+it with `uv run python -m app.setup_storage https://your.site`. Without a real bucket, run a local
+stand-in in another terminal with `uv run moto_server -p 9000`, set
+`S3_ENDPOINT_URL=http://127.0.0.1:9000`, `S3_REGION=us-east-1`, `S3_BUCKET=vmax` and any
+non-empty keys, and add `--create http://localhost:3000` to the setup command. The stand-in
+forgets its files when it stops.
+
 3. Check the outside services. Each line says what is still missing:
 
 ```bash
@@ -51,6 +58,11 @@ cd frontend
 npm ci
 npm run dev        # http://localhost:3000
 ```
+
+For uploads and photos the pages must be allowed to reach storage: set `STORAGE_ORIGIN` in
+`frontend/.env.local` if it is not `http://127.0.0.1:9000`. For browser push, set
+`FIREBASE_MESSAGING_SENDER_ID` and `FIREBASE_VAPID_KEY` in `.env` (Firebase console, project
+settings, Cloud Messaging), then use the button on the Notifications page.
 
 Terminal 3, the worker: it reads uploaded documents, indexes precedent notes and
 triages new cases (needs

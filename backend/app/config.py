@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     auth_rate_limit_per_minute: int = Field(default=120, ge=1)  # per signed-in user
     api_docs_enabled: bool = False
 
+    # Object storage, through the S3 API. The endpoint is left empty for AWS itself.
+    s3_endpoint_url: str = ""
+    s3_region: str = "auto"
+    s3_bucket: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+
     gemini_api_key: str = ""
     gemini_draft_model: str = "gemini-3.5-flash"
     ai_enabled: bool = True

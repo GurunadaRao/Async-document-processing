@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from storage_fake import STORE
 from test_actions import act, new_case, question
 from test_cases import PEOPLE, URL, Clock, NameVerifier, view
 from test_drafts import FakeDrafter, reply, seen, work
@@ -85,7 +86,9 @@ def client(clock: Clock, embedder: QueryEmbedder) -> Iterator[TestClient]:
     sql("TRUNCATE staff")
     sql("INSERT INTO staff (uid, role, department) VALUES ('head', 'dept_head', 'Water')")
     settings = Settings(_env_file=None, vmax_database_url=URL, auth_rate_limit_per_minute=1000)
-    app = create_app(settings, verifier=NameVerifier(), clock=clock)  # submitting uses no AI
+    app = create_app(
+        settings, verifier=NameVerifier(), clock=clock, storage=STORE
+    )  # submitting uses no AI
     with TestClient(app) as client:
         yield client
     sql("TRUNCATE staff")
@@ -177,6 +180,7 @@ def test_a_resolved_case_is_left(client: TestClient, embedder: QueryEmbedder) ->
     fake = model()
     run(embedder, fake)
     assert fake.classified == [] and seen(client, "water", case)["priority"] == "medium"
+    assert seen(client, "water", case)["triage"]["state"] == "skipped"
 
 
 @database

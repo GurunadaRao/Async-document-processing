@@ -150,13 +150,19 @@ class SqlCaseRepository:
         return found[0]["id"] if found else None
 
     async def add_report(
-        self, case_id: UUID, uid: str, key: UUID, report: NewReport, now: datetime
+        self,
+        case_id: UUID,
+        uid: str,
+        key: UUID,
+        report: NewReport,
+        now: datetime,
+        photo_key: str | None = None,
     ) -> UUID:
         fields = asdict(report)
         found = await self._all(
             "INSERT INTO case_reports (case_id, reporter_uid, idempotency_key, description, "
-            "ward, latitude, longitude, created_at) VALUES (:case_id, :uid, :key, :description, "
-            ":ward, :latitude, :longitude, :now) RETURNING id",
+            "ward, latitude, longitude, created_at, photo_key) VALUES (:case_id, :uid, :key, "
+            ":description, :ward, :latitude, :longitude, :now, :photo_key) RETURNING id",
             {
                 "case_id": case_id,
                 "uid": uid,
@@ -166,6 +172,7 @@ class SqlCaseRepository:
                 "latitude": fields["latitude"],
                 "longitude": fields["longitude"],
                 "now": now,
+                "photo_key": photo_key,
             },
         )
         return found[0]["id"]
@@ -541,8 +548,8 @@ class SqlCaseRepository:
 
     async def reports(self, case_id: UUID) -> list[Report]:
         found = await self._all(
-            "SELECT id, ward, reporter_uid, description, latitude, longitude, created_at "
-            "FROM case_reports WHERE case_id = :id ORDER BY created_at",
+            "SELECT id, ward, reporter_uid, description, latitude, longitude, created_at, "
+            "photo_key FROM case_reports WHERE case_id = :id ORDER BY created_at",
             {"id": case_id},
         )
         return [Report(**row) for row in found]

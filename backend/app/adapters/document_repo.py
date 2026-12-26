@@ -49,15 +49,17 @@ class SqlDocumentRepository:
     async def add(self, new: NewDocument, uid: str, now: datetime) -> Document:
         try:
             found = await self._all(
-                "INSERT INTO documents (filename, content_type, sha256, size_bytes, replaces_id, "
-                "uploaded_by, retry_after, created_at, updated_at) VALUES (:filename, :type, "
-                ":sha256, :size, :replaces, :uid, :now, :now, :now) "
+                "INSERT INTO documents (filename, content_type, sha256, size_bytes, storage_key, "
+                "replaces_id, uploaded_by, retry_after, created_at, updated_at) "
+                "VALUES (:filename, :type, :sha256, :size, :storage_key, :replaces, :uid, :now, "
+                ":now, :now) "
                 f"RETURNING {_COLUMNS}",
                 {
                     "filename": new.filename,
                     "type": new.content_type,
                     "sha256": new.sha256,
-                    "size": len(new.content),
+                    "size": new.size_bytes,
+                    "storage_key": new.storage_key,
                     "replaces": new.replaces_id,
                     "uid": uid,
                     "now": now,
@@ -67,12 +69,7 @@ class SqlDocumentRepository:
             if any(name in str(exc.orig) for name in _LIVE_INDEXES):
                 raise DuplicateDocument from exc
             raise
-        document = _document(found[0])
-        await self._conn.execute(
-            text("INSERT INTO document_files (document_id, content) VALUES (:id, :content)"),
-            {"id": document.id, "content": new.content},
-        )
-        return document
+        return _document(found[0])
 
     async def get(self, document_id: UUID) -> Document | None:
         found = await self._all(

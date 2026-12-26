@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import create_async_engine
+from storage_fake import STORE
 from test_actions import act, code
 from test_cases import PEOPLE, URL, Clock, NameVerifier, auth, listed, submit, view
 from test_ingestion import sql
@@ -107,7 +108,9 @@ def client(clock: Clock, meanings: Meanings) -> Iterator[TestClient]:
         "('head', 'dept_head', 'Water'), ('chief', 'commissioner', NULL)"
     )
     settings = Settings(_env_file=None, vmax_database_url=URL, auth_rate_limit_per_minute=1000)
-    app = create_app(settings, verifier=NameVerifier(), clock=clock, embedder=meanings)
+    app = create_app(
+        settings, verifier=NameVerifier(), clock=clock, storage=STORE, embedder=meanings
+    )
     with TestClient(app) as client:
         yield client
     sql("TRUNCATE staff")

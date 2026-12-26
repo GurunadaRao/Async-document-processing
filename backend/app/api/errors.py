@@ -8,7 +8,6 @@ from starlette.exceptions import HTTPException
 from app.domain.errors import (
     AuthError,
     BadCursor,
-    BadUpload,
     CaseNotFound,
     ContactDetail,
     CopiedText,
@@ -22,14 +21,18 @@ from app.domain.errors import (
     InvalidState,
     InvalidToken,
     NotificationNotFound,
+    PhotoNotFound,
     PrecedentNotFound,
     RateLimited,
     ReportNotFound,
     SearchUnavailable,
     SignInUnavailable,
     StaleDraft,
+    StorageUnavailable,
     SubmissionLimit,
+    UnsupportedPhoto,
     UnsupportedType,
+    UploadNotFound,
 )
 
 _DEFAULT_CODES = {400: "bad_request", 404: "not_found", 405: "method_not_allowed"}
@@ -44,7 +47,10 @@ _STATUS: dict[type[DomainError], int] = {
     NotificationNotFound: 404,
     InvalidState: 409,
     StaleDraft: 409,
-    BadUpload: 400,
+    UploadNotFound: 404,
+    PhotoNotFound: 404,
+    UnsupportedPhoto: 415,
+    StorageUnavailable: 503,
     DocumentNotFound: 404,
     DocumentState: 409,
     DuplicateDocument: 409,

@@ -49,6 +49,7 @@ Note = Annotated[
 class SubmitRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    photo_upload_id: UUID | None = None
     type: CaseType
     department: Annotated[str, AfterValidator(_department)]
     ward: Annotated[
@@ -128,6 +129,8 @@ class DisputeRequest(BaseModel):
 
 
 class OwnReport(BaseModel):
+    id: UUID  # to see its photo, and for staff to split it off
+    has_photo: bool
     description: str
     latitude: float | None
     longitude: float | None
@@ -135,7 +138,7 @@ class OwnReport(BaseModel):
 
 
 class StaffReport(OwnReport):
-    id: UUID  # to split it off
+    pass
 
 
 class Rating(BaseModel):
@@ -154,6 +157,10 @@ class CaseEvent(BaseModel):
 class Dispute(BaseModel):
     reason: str
     created_at: datetime
+
+
+class PhotoLink(BaseModel):
+    url: str  # works for a few minutes
 
 
 class CitizenCase(BaseModel):
@@ -175,7 +182,7 @@ class SubmittedCase(CitizenCase):
 
 
 class Triage(BaseModel):
-    state: Literal["waiting", "done", "failed"]
+    state: Literal["waiting", "done", "failed", "skipped"]  # skipped: resolved first
     suggested_department: str | None
     route: Literal["routine", "site_visit"] | None
     urgency: Priority | None

@@ -198,13 +198,11 @@ ON CONFLICT (name) DO UPDATE SET last_succeeded_at = excluded.last_succeeded_at;
 
 -- ---------- documents ----------
 
-PREPARE insert_document (text, text, text, int, uuid, text) AS
-INSERT INTO documents (filename, content_type, sha256, size_bytes, replaces_id, uploaded_by)
-VALUES ($1, $2, $3, $4, $5, $6)
+PREPARE insert_document (text, text, text, int, text, uuid, text) AS
+INSERT INTO documents (filename, content_type, sha256, size_bytes, storage_key, replaces_id,
+                       uploaded_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
-
-PREPARE insert_document_file (uuid, bytea) AS
-INSERT INTO document_files (document_id, content) VALUES ($1, $2);
 
 PREPARE insert_document_event (uuid, text, text) AS
 INSERT INTO case_events (document_id, actor_uid, action) VALUES ($1, $2, $3);

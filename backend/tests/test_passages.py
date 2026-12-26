@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from storage_fake import STORE
 from test_actions import new_case, question
 from test_cases import URL, Clock, NameVerifier, auth
 from test_documents import pdf, upload
@@ -37,7 +38,9 @@ def embedder() -> QueryEmbedder:
 def client(clock: Clock, embedder: QueryEmbedder) -> Iterator[TestClient]:
     sql("TRUNCATE documents CASCADE")
     settings = Settings(_env_file=None, vmax_database_url=URL, auth_rate_limit_per_minute=1000)
-    app = create_app(settings, verifier=NameVerifier(), clock=clock, embedder=embedder)
+    app = create_app(
+        settings, verifier=NameVerifier(), clock=clock, storage=STORE, embedder=embedder
+    )
     with TestClient(app) as client:
         yield client
 

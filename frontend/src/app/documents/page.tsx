@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { api } from "@/lib/api";
+import { api, upload } from "@/lib/api";
 import { when } from "@/lib/cases";
 import { useSession } from "@/lib/session";
 
@@ -60,14 +60,16 @@ function Upload(props: { label: string; button: string; replaces?: string; onDon
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const body = new FormData(form);
-    const file = body.get("file") as File;
+    const file = new FormData(form).get("file") as File;
     if (file.size > MAX_BYTES) return setError("The file is over 10 MB.");
-    if (props.replaces) body.set("replaces_id", props.replaces);
     setBusy(true);
     setError("");
     try {
-      await api(auth, "/v1/admin/documents", { method: "POST", body });
+      const upload_id = await upload(auth, "/v1/admin/documents/uploads", file);
+      await api(auth, "/v1/admin/documents", {
+        method: "POST",
+        body: JSON.stringify({ upload_id, filename: file.name, replaces_id: props.replaces ?? null }),
+      });
       form.reset();
       props.onDone();
     } catch (e) {

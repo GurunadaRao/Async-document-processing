@@ -200,6 +200,7 @@ function Triage({ found }: { found: StaffCase }) {
       waiting: "Waiting for AI triage.",
       failed: "AI triage failed; handle the case by hand.",
       done: "AI triage gave no usable answer; handle the case by hand.",
+      skipped: "The case was resolved before AI triage reached it.",
     };
     return <p>{note[triage.state]}</p>;
   }
@@ -295,6 +296,32 @@ function Passages({ id }: { id: string }) {
   );
 }
 
+/** The address works for a few minutes, so it is asked for when wanted. */
+function Photo({ caseId, reportId }: { caseId: string; reportId: string }) {
+  const { auth } = useSession();
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState("");
+
+  function show() {
+    setError("");
+    api<{ url: string }>(auth, `/v1/cases/${encodeURIComponent(caseId)}/reports/${encodeURIComponent(reportId)}/photo`)
+      .then((body) => setUrl(body.url))
+      .catch((e: Error) => setError(e.message));
+  }
+
+  return (
+    <p>
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a short-lived address on another server
+        <img src={url} alt="Photo sent with this report" className="photo" />
+      ) : (
+        <button onClick={show}>Show photo</button>
+      )}
+      {error && <span role="alert">{error}</span>}
+    </p>
+  );
+}
+
 function Reassign(props: { current: string; busy: boolean; onSubmit: (e: FormEvent<HTMLFormElement>) => void }) {
   const { auth } = useSession();
   const [departments, setDepartments] = useState<string[]>([]);
@@ -383,9 +410,10 @@ function Details({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
             {when(report.created_at)}
             {report.latitude !== null && ` · ${report.latitude}, ${report.longitude}`}
           </small>
+          {report.has_photo && <Photo caseId={found.id} reportId={report.id} />}
           {staff?.allowed_actions.includes("split") && (
             <p>
-              <button onClick={() => act(`reports/${staff.reports[index].id}/split`)}>Split into its own case</button>
+              <button onClick={() => act(`reports/${report.id}/split`)}>Split into its own case</button>
             </p>
           )}
         </article>

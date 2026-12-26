@@ -5,14 +5,17 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from app.domain import cases, duplicates
 from app.domain.cases import Case, CaseType, NewReport, Report
+from app.domain.errors import StorageUnavailable
 from app.domain.ingestion import redact
 from app.domain.notifications import Kind
 from app.domain.policy import User
-from app.services.ports import CaseRepository, CaseStore, Embedder
+from app.domain.uploads import MAX_PHOTO_BYTES, staging_key
+from app.services.ports import CaseRepository, CaseStore, Embedder, ObjectStore
+from app.services.uploads import read_staged
 
 MATCH_TIMEOUT = 3.0  # seconds; a submission is never kept waiting longer for AI
 
@@ -33,19 +36,61 @@ class SubmitCase:
         store: CaseStore,
         clock: Callable[[], datetime],
         embedder: Embedder | None = None,  # None while AI is off
+        storage: ObjectStore | None = None,  # needed only for photos
+        clean_photo: Callable[[bytes], bytes] | None = None,
     ) -> None:
         self._store = store
         self._clock = clock
         self._embedder = embedder
+        self._storage = storage
+        self._clean_photo = clean_photo
 
-    async def __call__(self, user: User, key: UUID, report: NewReport) -> Submitted:
+    async def __call__(
+        self, user: User, key: UUID, report: NewReport, upload_id: UUID | None = None
+    ) -> Submitted:
         # Asked first, so a repeat or a user over the limit costs no AI call.
         async with self._store.transaction() as repo:
             earlier = await self._earlier(repo, user, key)
         if earlier is not None:
             return earlier
-        vector = await self._embed(report)  # no transaction is held while the provider answers
+        # No transaction is held while storage or the provider answers.
+        photo_key: str | None = None
+        if upload_id is not None:
+            photo_key = await self._keep_photo(user, upload_id)
+        try:
+            vector = await self._embed(report)
+            submitted = await self._write(user, key, report, vector, photo_key)
+        except Exception:
+            await self._discard(photo_key)
+            raise
+        if upload_id is not None:
+            if not submitted.created:
+                await self._discard(photo_key)  # the same key was sent twice at once
+            await self._discard(staging_key(user.uid, upload_id))
+        return submitted
 
+    async def _keep_photo(self, user: User, upload_id: UUID) -> str:
+        """Stores a copy without metadata; the uploaded original is never shown to anyone."""
+        if self._storage is None or self._clean_photo is None:
+            raise StorageUnavailable
+        original = await read_staged(self._storage, user.uid, upload_id, MAX_PHOTO_BYTES)
+        clean = await asyncio.to_thread(self._clean_photo, original)
+        photo_key = f"photos/{uuid4()}.jpg"
+        await self._storage.put(photo_key, clean, "image/jpeg")
+        return photo_key
+
+    async def _discard(self, key: str | None) -> None:
+        if key is not None and self._storage is not None:
+            await self._storage.delete(key)
+
+    async def _write(
+        self,
+        user: User,
+        key: UUID,
+        report: NewReport,
+        vector: list[float] | None,
+        photo_key: str | None,
+    ) -> Submitted:
         async with self._store.transaction() as repo:
             earlier = await self._earlier(repo, user, key)  # again, now that we will write
             if earlier is not None:
@@ -57,7 +102,7 @@ class SubmitCase:
             merged = case_id is not None
             if case_id is None:
                 case_id = await create_case(repo, report, now)
-            report_id = await repo.add_report(case_id, user.uid, key, report, now)
+            report_id = await repo.add_report(case_id, user.uid, key, report, now, photo_key)
             if vector is not None and self._embedder is not None:
                 await repo.add_embedding(report_id, vector, self._embedder.model)
             if merged:

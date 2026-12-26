@@ -133,9 +133,23 @@ class UnsupportedType(DomainError):
     message = "upload a PDF or DOCX file"
 
 
-class BadUpload(DomainError):
-    code = "bad_request"
-    message = "send one file as a multipart form"
+class UnsupportedPhoto(UnsupportedType):
+    message = "upload a JPEG, PNG or WebP photo, at most 40 megapixels"
+
+
+class UploadNotFound(DomainError):
+    code = "not_found"
+    message = "upload the file first; the upload may have expired"
+
+
+class StorageUnavailable(DomainError):
+    code = "unavailable"
+    message = "file storage is unavailable"
+
+
+class PhotoNotFound(DomainError):
+    code = "not_found"
+    message = "no such photo"
 
 
 class InvalidFilename(DomainError):

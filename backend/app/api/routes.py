@@ -1,14 +1,19 @@
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
 from app.api.auth import CurrentUser, get_authenticator
+from app.api.devices import get_devices
 from app.api.schemas import AuthConfig, Departments, Health, Me
 from app.config import Settings
 from app.domain.departments import DEPARTMENTS
+from app.domain.errors import DatabaseUnavailable
 from app.services.authentication import Authenticator
+from app.services.push import Devices
 
 router = APIRouter()
+logger = logging.getLogger("vmax.auth")
 
 
 @router.get("/healthz")
@@ -39,10 +44,16 @@ async def me(user: CurrentUser) -> Me:
 
 @router.post("/v1/auth/logout", status_code=204)
 async def logout(
-    user: CurrentUser, authenticator: Annotated[Authenticator, Depends(get_authenticator)]
+    user: CurrentUser,
+    authenticator: Annotated[Authenticator, Depends(get_authenticator)],
+    devices: Annotated[Devices, Depends(get_devices)],
 ) -> None:
     """Sign out on every device: all tokens issued before now stop working."""
-    await authenticator.sign_out_everywhere(user)
+    await authenticator.sign_out_everywhere(user)  # first: it must not wait on the database
+    try:
+        await devices.remove_all(user)  # a signed-out browser must stop receiving pushes
+    except DatabaseUnavailable:
+        logger.warning("signed out, but the device list could not be cleared")
 
 
 @router.get("/v1/departments")

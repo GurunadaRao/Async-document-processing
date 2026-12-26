@@ -14,6 +14,7 @@ import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 import docx
 from alembic import command
@@ -27,8 +28,10 @@ from app.adapters.ingestion_repo import SqlIngestionStore
 from app.adapters.parser import SubprocessParser
 from app.config import get_settings
 from app.domain.policy import Role, User
+from app.domain.uploads import staging_key
 from app.services.ingest_document import IngestDocument
 from app.services.manage_documents import ManageDocuments
+from evaluation.memory_store import MemoryStore
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
 
@@ -66,10 +69,15 @@ async def evaluate(files: dict[str, bytes], questions: list[dict[str, str]]) -> 
     async with engine.begin() as conn:
         await conn.execute(text("TRUNCATE documents CASCADE"))
 
-    documents = ManageDocuments(SqlDocumentStore(engine), now)
+    storage = MemoryStore()
+    documents = ManageDocuments(SqlDocumentStore(engine), now, storage)
     admin = User(uid="evaluation", role=Role.ADMIN)
-    ids = {n: (await documents.upload(admin, n, c, None)).id for n, c in files.items()}
-    ingest = IngestDocument(SqlIngestionStore(engine), SubprocessParser(), embedder, now)
+    ids = {}
+    for name, content in files.items():
+        upload_id = uuid4()
+        storage.objects[staging_key(admin.uid, upload_id)] = content
+        ids[name] = (await documents.upload(admin, upload_id, name, None)).id
+    ingest = IngestDocument(SqlIngestionStore(engine), SubprocessParser(), embedder, now, storage)
     while await ingest.run_once():
         pass
     async with engine.connect() as conn:
