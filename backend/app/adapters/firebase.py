@@ -1,5 +1,6 @@
 """The only module that talks to the Firebase Admin SDK."""
 
+import json
 import logging
 import os
 from datetime import UTC, datetime
@@ -39,6 +40,7 @@ def is_configured(cfg: Settings) -> bool:
         cfg.firebase_project_id
         and (
             cfg.firebase_credentials_path
+            or cfg.firebase_credentials_json
             or cfg.google_application_credentials
             or cfg.firebase_auth_emulator_host
         )
@@ -53,8 +55,13 @@ def firebase_app(cfg: Settings) -> firebase_admin.App:
     check_emulator_setting(cfg)
     if cfg.firebase_auth_emulator_host:
         os.environ.setdefault("FIREBASE_AUTH_EMULATOR_HOST", cfg.firebase_auth_emulator_host)
-    path = cfg.firebase_credentials_path or cfg.google_application_credentials
-    cred = credentials.Certificate(path) if path else None
+    if cfg.firebase_credentials_json:
+        cred: credentials.Base | None = credentials.Certificate(
+            json.loads(cfg.firebase_credentials_json)
+        )
+    else:
+        path = cfg.firebase_credentials_path or cfg.google_application_credentials
+        cred = credentials.Certificate(path) if path else None
     options = {"projectId": cfg.firebase_project_id}
     return firebase_admin.initialize_app(cred, options, name=APP_NAME)
 
