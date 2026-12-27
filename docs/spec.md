@@ -206,6 +206,8 @@ How past resolutions improve later ones, without retraining a model.
   and the approved resolution. Never another reporter's data, an unapproved draft or an officer's
   email.
 - Every change to a case or document records who did it and when.
+- After signing in, a user sees a dashboard with counts of the cases they may see, and a menu of the
+  screens their role has.
 - A user can sign out on all devices at once. Too many requests in a minute are refused.
 - Sign-in is with Google only and needs a verified email. Admins, department heads and the
   commissioner also need an authenticator app code, asked after signing in. It lasts for that

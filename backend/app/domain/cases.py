@@ -133,6 +133,13 @@ class ListedCase:
 
 
 @dataclass(frozen=True)
+class CaseCounts:
+    by_status: dict[Status, int]
+    overdue: int | None  # None for a caller who sees only their own cases
+    escalated: int | None
+
+
+@dataclass(frozen=True)
 class Position:
     """Where a page of a newest-first list ended."""
 

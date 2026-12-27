@@ -16,6 +16,7 @@ from app.adapters.precedent_repo import COLUMNS as PRECEDENT_COLUMNS
 from app.domain.cases import (
     EXCERPT_CHARS,
     Case,
+    CaseCounts,
     CaseType,
     Dispute,
     Event,
@@ -36,6 +37,8 @@ from app.domain.triage import TriageRun
 
 _AFTER = """
   AND (CAST(:status AS text) IS NULL OR c.status = :status)
+  AND (NOT CAST(:escalated AS boolean)
+       OR (c.escalation_level > 0 AND c.status <> 'resolved'))
   AND (CAST(:after_at AS timestamptz) IS NULL
        OR (c.created_at, c.id) < (CAST(:after_at AS timestamptz), CAST(:after_id AS uuid)))
 ORDER BY c.created_at DESC, c.id DESC
@@ -83,7 +86,24 @@ LEFT JOIN LATERAL (
     SELECT description FROM case_reports
     WHERE case_id = c.id AND reporter_uid = :uid ORDER BY created_at LIMIT 1
 ) o ON true
-WHERE (s.in_scope OR o.description IS NOT NULL) {_AFTER}
+WHERE (s.in_scope OR (o.description IS NOT NULL AND NOT CAST(:escalated AS boolean)))
+  {_AFTER}
+"""
+
+
+_COUNT_OWN = """
+SELECT c.status, count(*) AS total FROM cases c
+WHERE EXISTS (SELECT 1 FROM case_reports r WHERE r.case_id = c.id AND r.reporter_uid = :uid)
+GROUP BY c.status
+"""
+
+_COUNT_STAFF = """
+SELECT c.status, count(*) AS total,
+       count(*) FILTER (WHERE c.status <> 'resolved' AND c.deadline_at < :now) AS overdue,
+       count(*) FILTER (WHERE c.status <> 'resolved' AND c.escalation_level > 0) AS escalated
+FROM cases c
+WHERE CAST(:everything AS boolean) OR c.department = CAST(:department AS text)
+GROUP BY c.status
 """
 
 
@@ -562,6 +582,26 @@ class SqlCaseRepository:
         )
         return [Event(**row) for row in found]
 
+    async def case_counts(self, uid: str, scope: Scope, now: datetime) -> CaseCounts:
+        staff = scope.kind is not ScopeKind.OWN
+        rows = await self._all(
+            _COUNT_STAFF if staff else _COUNT_OWN,
+            {"uid": uid, "now": now}
+            | (
+                {"everything": scope.kind is ScopeKind.ALL, "department": scope.department}
+                if staff
+                else {}
+            ),
+        )
+        by_status = {Status(row["status"]): int(row["total"]) for row in rows}
+        if not staff:
+            return CaseCounts(by_status, None, None)
+        return CaseCounts(
+            by_status,
+            sum(int(row["overdue"]) for row in rows),
+            sum(int(row["escalated"]) for row in rows),
+        )
+
     async def list_cases(
         self,
         uid: str,
@@ -571,6 +611,7 @@ class SqlCaseRepository:
         after: Position | None,
         limit: int,
         now: datetime,
+        escalated: bool = False,
     ) -> list[ListedCase]:
         params: dict[str, object] = {
             "uid": uid,
@@ -579,8 +620,11 @@ class SqlCaseRepository:
             "after_id": after.id if after else None,
             "limit": limit,
             "excerpt": EXCERPT_CHARS,
+            "escalated": escalated,
         }
         if scope.kind is ScopeKind.OWN:
+            if escalated:  # escalation is for staff
+                return []
             return [_listed(row) for row in await self._all(_LIST_OWN, params)]
         params |= {
             "everything": scope.kind is ScopeKind.ALL,

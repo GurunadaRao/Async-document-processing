@@ -44,6 +44,13 @@ Authenticator codes need a Google sign-in but no second factor:
 
 A staff route without the code answers `403 second_factor_required`.
 
+`GET /auth/me` returns `{uid, email, role, department, scope, sections}`. `scope` is `own`,
+`department_and_own` or `all`; `sections` lists the screens this user's menu offers, in order.
+
+`GET /cases/summary` returns `{by_status, overdue, escalated}` over the caller's scope; the last two
+are `null` for someone who sees only their own cases. `GET /cases?escalated=true` lists unresolved
+escalated cases in the caller's department or, for the commissioner, all of them.
+
 ## Cases
 
 `POST /cases`, with header `Idempotency-Key: <uuid>`:

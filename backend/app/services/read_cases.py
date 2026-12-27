@@ -7,6 +7,7 @@ from uuid import UUID
 
 from app.domain.cases import (
     Case,
+    CaseCounts,
     CaseType,
     Dispute,
     Event,
@@ -164,8 +165,18 @@ class ReadCases:
         async with self._store.transaction() as repo:
             return await load_detail(repo, user, case_id, self._clock())
 
+    async def counts(self, user: User) -> CaseCounts:
+        async with self._store.transaction() as repo:
+            return await repo.case_counts(user.uid, case_scope(user), self._clock())
+
     async def list(
-        self, user: User, *, status: Status | None, after: Position | None, limit: int
+        self,
+        user: User,
+        *,
+        status: Status | None,
+        after: Position | None,
+        limit: int,
+        escalated: bool = False,
     ) -> Page:
         async with self._store.transaction() as repo:
             now = self._clock()
@@ -176,6 +187,7 @@ class ReadCases:
                 after=after,
                 limit=limit + 1,  # one extra shows whether another page exists
                 now=now,
+                escalated=escalated,
             )
             counts = await repo.open_problem_counts()
         items = [_marked(row, counts, now) for row in found[:limit]]

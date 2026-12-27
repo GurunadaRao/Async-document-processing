@@ -314,3 +314,17 @@ def test_an_unreachable_database_is_503() -> None:
         response = client.get("/v1/cases", headers=auth("asha"))
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "unavailable"
+
+
+def test_counts_and_the_escalated_list_follow_the_scope(client: TestClient) -> None:
+    case = submit(client, "asha").json()["id"]
+    assert submit(client, "ravi").status_code == 201
+    asyncio.run(_execute(f"UPDATE cases SET escalation_level = 1 WHERE id = '{case}'"))
+
+    def counts(who: str) -> Any:
+        return client.get("/v1/cases/summary", headers=auth(who)).json()
+
+    assert counts("asha") == {"by_status": {"open": 1}, "overdue": None, "escalated": None}
+    assert counts("chief") == {"by_status": {"open": 2}, "overdue": 0, "escalated": 1}
+    assert [c["id"] for c in listed(client, "chief", "?escalated=true")] == [case]
+    assert listed(client, "asha", "?escalated=true") == []

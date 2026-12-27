@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel
 
-from app.domain.policy import Role
+from app.domain.policy import Role, ScopeKind, Section
 
 
 class Health(BaseModel):
@@ -24,6 +24,8 @@ class Me(BaseModel):
     email: str | None
     role: Role
     department: str | None
+    scope: ScopeKind  # which cases the lists hold
+    sections: list[Section]
 
 
 class Departments(BaseModel):

@@ -102,6 +102,8 @@ def test_a_google_sign_in_is_accepted(server: Server) -> None:
         "email": "u1@example.com",
         "role": "citizen",
         "department": None,
+        "scope": "own",
+        "sections": ["dashboard", "cases", "new_case", "notifications", "authenticator"],
     }
 
 

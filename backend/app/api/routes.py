@@ -9,6 +9,7 @@ from app.api.schemas import AuthConfig, Departments, Health, Me
 from app.config import Settings
 from app.domain.departments import DEPARTMENTS
 from app.domain.errors import DatabaseUnavailable
+from app.domain.policy import case_scope, sections
 from app.services.authentication import Authenticator
 from app.services.push import Devices
 
@@ -39,7 +40,14 @@ async def auth_config(request: Request) -> AuthConfig:
 
 @router.get("/v1/auth/me")
 async def me(user: CurrentUser) -> Me:
-    return Me(uid=user.uid, email=user.email, role=user.role, department=user.department)
+    return Me(
+        uid=user.uid,
+        email=user.email,
+        role=user.role,
+        department=user.department,
+        scope=case_scope(user).kind,
+        sections=sections(user),
+    )
 
 
 @router.post("/v1/auth/logout", status_code=204)

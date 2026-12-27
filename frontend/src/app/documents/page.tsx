@@ -1,12 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { Retire } from "@/components/retire";
+import { DocumentBadge } from "@/components/ui/badge";
+import { Empty, Loading, PageHeader } from "@/components/ui/page";
 import { api, upload } from "@/lib/api";
 import { when } from "@/lib/cases";
+import type { DocumentStatus as Status } from "@/lib/documents";
 import { useSession } from "@/lib/session";
 
-type Status = "queued" | "processing" | "ready" | "failed" | "retired";
 type Item = {
   id: string;
   filename: string;
@@ -19,13 +21,6 @@ type Item = {
 type Page = { items: Item[]; next_cursor: string | null };
 type Passage = { position: number; page: number | null; text: string };
 
-const LABEL: Record<Status, string> = {
-  queued: "Waiting to be read",
-  processing: "Being read",
-  ready: "Live",
-  failed: "Failed",
-  retired: "Retired",
-};
 const MAX_BYTES = 10 * 1024 * 1024; // the server enforces this; checking here saves the upload
 
 function size(bytes: number) {
@@ -40,14 +35,12 @@ export default function Documents() {
 
   return (
     <main>
-      <p>
-        <Link href="/">← Cases</Link>
-      </p>
-      <h1>Documents</h1>
-      <Upload label="Upload a PDF or DOCX file, up to 10 MB" button="Upload" onDone={changed} />
+      <PageHeader title="Documents" about="The official documents that search and draft answers are built from." />
+      <div className="card">
+        <Upload label="Upload a PDF or DOCX file, up to 10 MB" button="Upload" onDone={changed} />
+      </div>
       {/* A change starts the list again. */}
       <DocumentList key={version} onChange={changed} />
-      <Precedents />
     </main>
   );
 }
@@ -121,85 +114,38 @@ function DocumentList({ onChange }: { onChange: () => void }) {
   return (
     <>
       {error && <p role="alert">{error}</p>}
-      {!loaded.length && !error && <p>Loading…</p>}
-      {loaded.length > 0 && !items.length && <p>No documents yet.</p>}
+      {!loaded.length && !error && <Loading />}
+      {loaded.length > 0 && !items.length && <Empty>No documents yet.</Empty>}
       <ul className="cases">
         {items.map((item) => (
           <li key={item.id}>
-            <strong>{item.filename}</strong> · {LABEL[item.status]} ·{" "}
-            {size(item.size_bytes)} · {when(item.created_at)}
-            {item.replaces_id && <> · replaces {names.get(item.replaces_id) ?? "an older document"}</>}
-            {item.error && <> · {item.error}</>}
-            {item.status === "ready" && <Preview id={item.id} />}
-            {item.status === "failed" && <button onClick={() => change(item.id, "retry")}>Try again</button>}
-            {item.status !== "retired" && <Retire onConfirm={() => change(item.id, "retire")} />}
+            <div className="flex flex-wrap items-center gap-2">
+              <strong className="mr-auto">{item.filename}</strong>
+              <DocumentBadge status={item.status} />
+            </div>
+            <small>
+              {size(item.size_bytes)} · {when(item.created_at)}
+              {item.replaces_id && <> · replaces {names.get(item.replaces_id) ?? "an older document"}</>}
+            </small>
+            {item.error && <p role="alert">{item.error}</p>}
+            <div className="mt-3 flex flex-wrap items-start gap-2">
+              {item.status === "ready" && <Preview id={item.id} />}
+              {item.status === "failed" && <button onClick={() => change(item.id, "retry")}>Try again</button>}
+              {item.status !== "retired" && <Retire onConfirm={() => change(item.id, "retire")} />}
+            </div>
             {item.status === "ready" && (
-              <Upload
-                label="Newer version. This one stays live until the new one has been read."
-                button="Replace"
-                replaces={item.id}
-                onDone={onChange}
-              />
+              <details className="mt-3">
+                <summary className="text-muted">Replace with a newer version</summary>
+                <div className="mt-3">
+                  <Upload
+                    label="Newer version. This one stays live until the new one has been read."
+                    button="Replace"
+                    replaces={item.id}
+                    onDone={onChange}
+                  />
+                </div>
+              </details>
             )}
-          </li>
-        ))}
-      </ul>
-      {next && <button onClick={() => setCursor(next)}>More</button>}
-    </>
-  );
-}
-
-type Precedent = { id: string; department: string; note: string; status: Status; created_at: string };
-type PrecedentPage = { items: Precedent[]; next_cursor: string | null };
-
-/** Notes officers wrote after resolving cases. Search uses them like documents. */
-function Precedents() {
-  const { auth } = useSession();
-  const [cursor, setCursor] = useState("");
-  const [pages, setPages] = useState<Record<string, PrecedentPage>>({});
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
-    api<PrecedentPage>(auth, `/v1/admin/precedents${query}`)
-      .then((page) => setPages((current) => ({ ...current, [cursor]: page })))
-      .catch((e: Error) => setError(e.message));
-  }, [auth, cursor]);
-
-  async function retire(id: string) {
-    setError("");
-    try {
-      const changed = await api<Precedent>(auth, `/v1/admin/precedents/${encodeURIComponent(id)}/retire`, {
-        method: "POST",
-      });
-      setPages((current) =>
-        Object.fromEntries(
-          Object.entries(current).map(([key, page]) => [
-            key,
-            { ...page, items: page.items.map((item) => (item.id === changed.id ? changed : item)) },
-          ]),
-        ),
-      );
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  const loaded = Object.values(pages);
-  const items = loaded.flatMap((page) => page.items);
-  const next = pages[cursor]?.next_cursor;
-
-  return (
-    <>
-      <h2>Precedent notes</h2>
-      {error && <p role="alert">{error}</p>}
-      {loaded.length > 0 && !items.length && <p>No precedent notes yet.</p>}
-      <ul className="cases">
-        {items.map((item) => (
-          <li key={item.id}>
-            <strong>{item.department}</strong> · {LABEL[item.status]} · {when(item.created_at)}
-            <p className="text">{item.note}</p>
-            {item.status !== "retired" && <Retire onConfirm={() => retire(item.id)} />}
           </li>
         ))}
       </ul>
@@ -222,37 +168,24 @@ function Preview({ id }: { id: string }) {
   }
 
   return (
-    <div>
+    <div className="contents">
       <button onClick={() => (passages ? setPassages(null) : show())}>
         {passages ? "Hide text" : "Show text"}
       </button>
       {error && <p role="alert">{error}</p>}
-      {passages?.map((passage) => (
-        <article key={passage.position}>
-          <small>
-            Passage {passage.position + 1}
-            {passage.page !== null && ` · page ${passage.page}`}
-          </small>
-          <p className="text">{passage.text}</p>
-        </article>
-      ))}
-    </div>
-  );
-}
-
-/** Retiring cannot be undone, so it takes two clicks. */
-function Retire({ onConfirm }: { onConfirm: () => void }) {
-  const [asked, setAsked] = useState(false);
-  return (
-    <p>
-      {asked ? (
-        <>
-          <button onClick={onConfirm}>Confirm retire</button>{" "}
-          <button onClick={() => setAsked(false)}>Keep</button>
-        </>
-      ) : (
-        <button onClick={() => setAsked(true)}>Retire</button>
+      {passages && (
+        <div className="order-last max-h-96 basis-full overflow-y-auto rounded-lg bg-sunken px-4 py-2">
+          {passages.map((passage) => (
+            <article key={passage.position} className="my-3">
+              <small>
+                Passage {passage.position + 1}
+                {passage.page !== null && ` · page ${passage.page}`}
+              </small>
+              <p className="text !mt-1">{passage.text}</p>
+            </article>
+          ))}
+        </div>
       )}
-    </p>
+    </div>
   );
 }

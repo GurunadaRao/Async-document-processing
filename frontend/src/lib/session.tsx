@@ -6,16 +6,16 @@ import {
   signInWithPopup,
   type Auth,
 } from "firebase/auth";
-import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { AppShell } from "@/components/app-shell";
 import { CodeForm } from "@/components/code-form";
-import { NotificationsLink } from "@/components/notifications-link";
+import { GoogleButton, LoginScreen } from "@/components/login-screen";
 import { api, ApiError } from "@/lib/api";
 import { loadAuth } from "@/lib/firebase";
 import { leave } from "@/lib/push";
+import type { Me } from "@/lib/sections";
 import { forgetActivity, useStaffSession } from "@/lib/staff-session";
 
-type Me = { uid: string; email: string | null; role: string; department: string | null };
 type Session = { auth: Auth; me: Me };
 
 const SessionContext = createContext<Session | null>(null);
@@ -89,43 +89,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   if (auth && me) {
     return (
       <SessionContext value={{ auth, me }}>
-        <header>
-          <Link href="/" className="brand">
-            V-MAX
-          </Link>
-          <span className="who">
-            {me.email} · {me.role}
-            {me.department && ` · ${me.department}`}
-          </span>
-          <NotificationsLink auth={auth} />
-          {me.role === "admin" && <Link href="/documents">Documents</Link>}
-          <Link href="/authenticator">Authenticator app</Link>
-          <button onClick={() => leave(auth)}>Sign out</button>
-        </header>
         {/* A different user must not see what the previous one loaded. */}
-        <div key={me.uid}>{children}</div>
+        <AppShell key={me.uid} auth={auth} me={me}>
+          {children}
+        </AppShell>
       </SessionContext>
     );
   }
+  const code = needsCode && auth;
   return (
-    <main>
-      <h1>V-MAX</h1>
-      <p>Citizen grievance redressal</p>
+    <LoginScreen
+      title={code ? "Enter your code" : "Sign in"}
+      about={code ? "One more step for staff accounts." : "Use your Google account. V-MAX never sees your password."}
+    >
       {error && <p role="alert">{error}</p>}
       {checking ? (
-        <p>Loading…</p>
-      ) : needsCode && auth ? (
+        <p role="status" className="text-muted">Loading…</p>
+      ) : code ? (
         <>
-          <CodeForm label="Code from your authenticator app" onCode={(code) => sendCode(auth, code)} />
+          <CodeForm label="Code from your authenticator app" onCode={(value) => sendCode(auth, value)} />
           <p>
             <button onClick={() => leave(auth)}>Cancel</button>
           </p>
         </>
       ) : (
-        <button disabled={!auth} onClick={() => auth && signIn(auth)}>
-          Sign in with Google
-        </button>
+        <GoogleButton disabled={!auth} onClick={() => auth && signIn(auth)} />
       )}
-    </main>
+    </LoginScreen>
   );
 }

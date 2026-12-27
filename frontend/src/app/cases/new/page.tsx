@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { PageHeader } from "@/components/ui/page";
 import { api, ApiError, upload } from "@/lib/api";
 import { departmentLabel, type CitizenCase } from "@/lib/cases";
 import { useSession } from "@/lib/session";
@@ -70,26 +71,26 @@ export default function NewCase() {
 
   if (joined) {
     return (
-      <main>
-        <h1>Already reported</h1>
+      <main className="!max-w-2xl">
+        <PageHeader title="Already reported" />
+        <div className="card">
         <p>
           Your report was added to an open case about the same thing, <strong>{joined.tracking_id}</strong>. You will
           see its resolution.
         </p>
         <p>
-          <Link href={`/cases/${joined.id}`}>Open the case</Link>
+          <Link href={`/cases/${joined.id}`} className="btn">Open the case</Link>
         </p>
+        </div>
       </main>
     );
   }
 
   return (
-    <main>
-      <p>
-        <Link href="/">← Cases</Link>
-      </p>
-      <h1>New case</h1>
-      <form onSubmit={submit} onChange={() => (key.current = "")}>
+    <main className="!max-w-2xl">
+      <PageHeader title="New case" about="Tell us what is wrong, or ask a question. You get a tracking number." />
+      <form className="card" onSubmit={submit} onChange={() => (key.current = "")}>
+        <div className="grid gap-x-4 sm:grid-cols-2">
         <label>
           Type
           <select name="type">
@@ -111,6 +112,7 @@ export default function NewCase() {
           </select>
           {problem("department")}
         </label>
+        </div>
         <label>
           Ward
           <input name="ward" required maxLength={64} />

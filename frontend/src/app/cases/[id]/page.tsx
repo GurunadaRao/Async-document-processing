@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { CaseMarks } from "@/components/case-marks";
+import { Badge, PriorityBadge, StatusBadge } from "@/components/ui/badge";
+import { Loading, PageHeader } from "@/components/ui/page";
 import { api } from "@/lib/api";
-import { departmentLabel, STATUS_LABEL, when, type CitizenCase, type Report, type StaffCase } from "@/lib/cases";
+import { departmentLabel, when, type CitizenCase, type Report, type StaffCase } from "@/lib/cases";
 import { useSession } from "@/lib/session";
 
 export default function CasePage() {
@@ -38,17 +39,24 @@ export default function CasePage() {
   }
 
   return (
-    <main>
-      <p>
-        <Link href="/">← Cases</Link>
-      </p>
+    <main className="!max-w-6xl">
       {error && <p role="alert">{error}</p>}
-      {!found && !error && <p>Loading…</p>}
+      {!found && !error && <Loading />}
       {refused && <p role="alert">{refused}</p>}
-      {found && <Details found={found} act={act} />}
-      {found && <Actions key={`${found.status} ${found.department}`} found={found} act={act} />}
-      {found && "allowed_actions" in found && found.allowed_actions.includes("passages") && (
-        <Passages key={found.id} id={found.id} />
+      {found && (
+        <>
+          <Header found={found} />
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="flex min-w-0 flex-col gap-4">
+              <Details found={found} act={act} />
+              <Actions key={`${found.status} ${found.department}`} found={found} act={act} />
+              {"allowed_actions" in found && found.allowed_actions.includes("passages") && (
+                <Passages key={found.id} id={found.id} />
+              )}
+            </div>
+            <Aside found={found} />
+          </div>
+        </>
       )}
     </main>
   );
@@ -88,13 +96,13 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
     <>
       {allowed.includes("start") && (
         <p>
-          <button disabled={busy} onClick={() => run("start")}>
+          <button className="btn" disabled={busy} onClick={() => run("start")}>
             Start work
           </button>
         </p>
       )}
       {"reports" in found && allowed.includes("resolve") && found.draft_answer && (
-        <section>
+        <section className="card">
           <h2>Draft by AI</h2>
           <p>From the official documents. Check it before using any of it; nothing is sent from here.</p>
           <p className="text">{found.draft_answer}</p>
@@ -103,7 +111,7 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
         </section>
       )}
       {allowed.includes("resolve") && (
-        <form onSubmit={send("resolve")}>
+        <form className="card" onSubmit={send("resolve")}>
           <label>
             Resolution note (the reporter sees this)
             <textarea name="resolution" required maxLength={4000} rows={4} />
@@ -115,7 +123,7 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
         <Approve found={found} busy={busy} onSubmit={send("approve")} />
       )}
       {"priority" in found && allowed.includes("priority") && (
-        <form onSubmit={send("priority")}>
+        <form className="card quiet" onSubmit={send("priority")}>
           <label>
             Priority
             <select name="priority" key={found.priority} defaultValue={found.priority}>
@@ -131,7 +139,7 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
       )}
       {allowed.includes("reassign") && <Reassign current={found.department} busy={busy} onSubmit={send("reassign")} />}
       {allowed.includes("precedent") && (
-        <form onSubmit={send("precedent")}>
+        <form className="card" onSubmit={send("precedent")}>
           <h2>Precedent note</h2>
           <label>
             What was done that would help next time. Write it in your own words: it is searched for later cases.
@@ -144,7 +152,7 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
         </form>
       )}
       {allowed.includes("dispute") && (
-        <form onSubmit={send("dispute")}>
+        <form className="card" onSubmit={send("dispute")}>
           <h2>Not fixed?</h2>
           <label>
             Say what is still wrong. The case reopens, once.
@@ -154,7 +162,7 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
         </form>
       )}
       {allowed.includes("rating") && (
-        <form onSubmit={send("rating")}>
+        <form className="card" onSubmit={send("rating")}>
           <h2>Rate the outcome</h2>
           <label>
             Rating
@@ -202,11 +210,11 @@ function Triage({ found }: { found: StaffCase }) {
       done: "AI triage gave no usable answer; handle the case by hand.",
       skipped: "The case was resolved before AI triage reached it.",
     };
-    return <p>{note[triage.state]}</p>;
+    return <p className="card text-muted">{note[triage.state]}</p>;
   }
   const suggested = triage.suggested_department;
   return (
-    <>
+    <section className="card">
       <h2>AI triage</h2>
       <p>
         Severity {triage.severity} · urgency {triage.urgency} ·{" "}
@@ -214,7 +222,7 @@ function Triage({ found }: { found: StaffCase }) {
         {suggested && suggested !== found.department && <strong> · suggests {suggested}</strong>}
       </p>
       <p className="text">{triage.reason}</p>
-    </>
+    </section>
   );
 }
 
@@ -227,7 +235,7 @@ const DRAFT_NOTE = {
 function Approve(props: { found: StaffCase; busy: boolean; onSubmit: (e: FormEvent<HTMLFormElement>) => void }) {
   const { draft_state: state, draft_answer: draft, draft_stale: stale } = props.found;
   return (
-    <form onSubmit={props.onSubmit}>
+    <form className="card" onSubmit={props.onSubmit}>
       {state && state !== "ready" && <p>{DRAFT_NOTE[state]}</p>}
       {draft && (
         <>
@@ -276,7 +284,7 @@ function Passages({ id }: { id: string }) {
   }
 
   return (
-    <section>
+    <section className="card">
       <h2>Official documents</h2>
       <button disabled={busy} onClick={search}>
         {busy ? "Searching…" : "Show relevant passages"}
@@ -333,7 +341,7 @@ function Reassign(props: { current: string; busy: boolean; onSubmit: (e: FormEve
   }, [auth]);
 
   return (
-    <form onSubmit={props.onSubmit}>
+    <form className="card quiet" onSubmit={props.onSubmit}>
       <label>
         Department
         <select name="department" required defaultValue="">
@@ -359,78 +367,122 @@ const PRECEDENT_NOTE = {
   failed: "It could not be added to search. Write it again.",
 };
 
+function Header({ found }: { found: CitizenCase | StaffCase }) {
+  const staff = "reports" in found ? found : null;
+  return (
+    <PageHeader
+      title={found.tracking_id}
+      about={`${found.type === "question" ? "Question" : "Problem"} · ${departmentLabel(found.department)} · ${found.ward}`}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {staff && <CaseMarks atRisk={staff.at_risk} overdue={staff.overdue} level={staff.escalation_level} />}
+        <StatusBadge status={found.status} />
+      </div>
+    </PageHeader>
+  );
+}
+
 function Details({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
   const staff = "reports" in found ? found : null;
   return (
     <>
-      <h1>{found.tracking_id}</h1>
-      <p>
-        {found.type === "question" ? "Question" : "Problem"} · {STATUS_LABEL[found.status]} ·{" "}
-        {departmentLabel(found.department)} · {found.ward} · {when(found.created_at)}
-      </p>
-      {staff && (
-        <p>
-          {staff.priority} priority · due {when(staff.deadline_at)}
-          <CaseMarks atRisk={staff.at_risk} overdue={staff.overdue} level={staff.escalation_level} /> ·{" "}
-          {staff.report_count} report(s)
-        </p>
-      )}
-      {staff && <Triage found={staff} />}
       {staff?.dispute && (
-        <>
+        <section className="card !border-danger">
           <h2>Disputed</h2>
           <p className="text">{staff.dispute.reason}</p>
           <small>{when(staff.dispute.created_at)}</small>
-        </>
+        </section>
       )}
       {found.resolution && (
-        <>
+        <section className="card">
           <h2>Resolution</h2>
           <p className="text">{found.resolution}</p>
-        </>
+          {"my_rating" in found && found.my_rating && (
+            <p className="text text-muted">
+              Your rating: {found.my_rating.rating} of 5
+              {found.my_rating.comment && ` · ${found.my_rating.comment}`}
+            </p>
+          )}
+        </section>
       )}
-      {"my_rating" in found && found.my_rating && (
-        <p className="text">
-          Your rating: {found.my_rating.rating} of 5
-          {found.my_rating.comment && ` · ${found.my_rating.comment}`}
-        </p>
-      )}
+      <section className="card">
+        <h2>{staff ? "Reports" : "Your report"}</h2>
+        {("reports" in found ? found.reports : found.my_reports).map((report: Report, index) => (
+          <article key={index} className="border-t border-line py-3 first-of-type:border-t-0 first-of-type:pt-0">
+            <p className="text !mt-0">{report.description}</p>
+            <small>
+              {when(report.created_at)}
+              {report.latitude !== null && ` · ${report.latitude}, ${report.longitude}`}
+            </small>
+            {report.has_photo && <Photo caseId={found.id} reportId={report.id} />}
+            {staff?.allowed_actions.includes("split") && (
+              <p>
+                <button onClick={() => act(`reports/${report.id}/split`)}>Split into its own case</button>
+              </p>
+            )}
+          </article>
+        ))}
+      </section>
+      {staff && <Triage found={staff} />}
       {staff?.precedent && (
-        <>
+        <section className="card">
           <h2>Precedent note</h2>
           <p className="text">{staff.precedent.note}</p>
           <small>{PRECEDENT_NOTE[staff.precedent.status]}</small>
-        </>
-      )}
-      <h2>{staff ? "Reports" : "Your report"}</h2>
-      {("reports" in found ? found.reports : found.my_reports).map((report: Report, index) => (
-        <article key={index}>
-          <p className="text">{report.description}</p>
-          <small>
-            {when(report.created_at)}
-            {report.latitude !== null && ` · ${report.latitude}, ${report.longitude}`}
-          </small>
-          {report.has_photo && <Photo caseId={found.id} reportId={report.id} />}
-          {staff?.allowed_actions.includes("split") && (
-            <p>
-              <button onClick={() => act(`reports/${report.id}/split`)}>Split into its own case</button>
-            </p>
-          )}
-        </article>
-      ))}
-      {staff && (
-        <>
-          <h2>History</h2>
-          <ul>
-            {staff.events.map((event, index) => (
-              <li key={index}>
-                {event.action.replace("_", " ")}
-                {event.detail.level && ` to level ${event.detail.level}`} by {event.actor} · {when(event.created_at)}
-              </li>
-            ))}
-          </ul>
-        </>
+        </section>
       )}
     </>
+  );
+}
+
+/** The facts beside the case, and for staff what has happened to it. */
+function Aside({ found }: { found: CitizenCase | StaffCase }) {
+  const staff = "reports" in found ? found : null;
+  return (
+    <aside className="flex min-w-0 flex-col gap-4">
+      <section className="card">
+        <h2>Details</h2>
+        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+          <dt className="text-muted">Department</dt>
+          <dd>{departmentLabel(found.department)}</dd>
+          <dt className="text-muted">Ward</dt>
+          <dd>{found.ward}</dd>
+          <dt className="text-muted">Created</dt>
+          <dd>{when(found.created_at)}</dd>
+          {staff && (
+            <>
+              <dt className="text-muted">Priority</dt>
+              <dd>
+                <PriorityBadge priority={staff.priority} />
+              </dd>
+              <dt className="text-muted">Due</dt>
+              <dd>{when(staff.deadline_at)}</dd>
+              <dt className="text-muted">Reports</dt>
+              <dd>
+                <Badge>{staff.report_count} report(s)</Badge>
+              </dd>
+            </>
+          )}
+        </dl>
+      </section>
+      {staff && (
+        <section className="card">
+          <h2>History</h2>
+          <ol className="flex flex-col gap-3 border-l border-line-strong pl-4">
+            {staff.events.map((event, index) => (
+              <li key={index}>
+                <span className="block font-medium first-letter:uppercase">
+                  {event.action.replace("_", " ")}
+                  {event.detail.level && ` to level ${event.detail.level}`}
+                </span>
+                <small>
+                  by {event.actor} · {when(event.created_at)}
+                </small>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </aside>
   );
 }
