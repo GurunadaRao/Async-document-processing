@@ -1,9 +1,9 @@
 "use client";
 
 import { GoogleAuthProvider, reauthenticateWithPopup } from "firebase/auth";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CodeForm } from "@/components/code-form";
+import { PageHeader } from "@/components/ui/page";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
@@ -39,18 +39,16 @@ export default function Authenticator() {
   }
 
   return (
-    <main>
-      <p>
-        <Link href="/">← Cases</Link>
-      </p>
-      <h1>Authenticator app</h1>
+    <main className="!max-w-xl">
+      <PageHeader title="Authenticator app" />
+      <div className="card">
       {enrolled ? (
         <p>Set up on this account. Staff who need it are asked for a code each time they sign in.</p>
       ) : secret ? (
         <>
           <p>In your authenticator app, add an account and enter this setup key (time based):</p>
           <p>
-            <code className="text">{secret.secret}</code>
+            <code className="text block rounded-lg bg-sunken px-3 py-2 font-mono text-base">{secret.secret}</code>
           </p>
           <p>
             <a href={secret.uri}>Open in an app on this device</a>
@@ -63,9 +61,10 @@ export default function Authenticator() {
           <button onClick={begin}>Set up</button>
         </>
       ) : (
-        !error && <p>Loading…</p>
+        !error && <p role="status">Loading…</p>
       )}
       {error && <p role="alert">{error}</p>}
+      </div>
     </main>
   );
 }

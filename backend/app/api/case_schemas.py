@@ -259,6 +259,12 @@ class StaffItem(BaseModel):
     report_count: int
 
 
+class CaseSummary(BaseModel):
+    by_status: dict[Status, int]
+    overdue: int | None
+    escalated: int | None
+
+
 class CaseList(BaseModel):
     items: list[StaffItem | CitizenItem]
     next_cursor: str | None

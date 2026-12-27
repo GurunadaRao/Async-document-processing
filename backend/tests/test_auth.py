@@ -102,6 +102,8 @@ def test_a_google_sign_in_is_accepted(server: Server) -> None:
         "email": "u1@example.com",
         "role": "citizen",
         "department": None,
+        "scope": "own",
+        "sections": ["dashboard", "cases", "new_case", "notifications", "authenticator"],
     }
 
 
@@ -266,12 +268,35 @@ def test_security_headers_and_hidden_docs(server: Server) -> None:
         assert "access-control-allow-origin" not in response.headers
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert server.client.get(path).status_code == 404
+    root = server.client.get("/")
+    assert root.status_code == 200
+    assert root.json() == {"name": "V-MAX", "status": "ok", "docs": None}
 
 
 def test_docs_can_be_switched_on() -> None:
     client = TestClient(create_app(settings(api_docs_enabled=True)))
     paths = client.get("/openapi.json").json()["paths"]
-    assert {"/v1/auth/me", "/v1/auth/logout"} <= paths.keys()
+    assert {"/", "/v1/auth/me", "/v1/auth/logout"} <= paths.keys()
+    root = client.get("/")
+    assert root.status_code == 200
+    assert root.json() == {"name": "V-MAX", "status": "ok", "docs": "/docs"}
+    assert client.get("/docs").status_code == 200
+
+
+def test_cors_allows_configured_origins(server: Server) -> None:
+    for origin in (
+        "https://frontend-ashy-three-96.vercel.app",
+        "https://async-document-processing-k1k2.onrender.com",
+    ):
+        preflight = server.client.options(
+            "/healthz",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers["access-control-allow-origin"] == origin
 
 
 def test_unexpected_errors_reveal_nothing(server: Server) -> None:

@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.adapters.case_repo import SqlCaseStore
@@ -102,6 +103,13 @@ def create_app(
     app.state.notifications = Notifications(SqlNotificationStore(engine), clock)
     errors.install(app)
     middleware.install(app, docs_enabled=docs)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     app.include_router(router)
     app.include_router(cases.router)
     app.include_router(documents.router)

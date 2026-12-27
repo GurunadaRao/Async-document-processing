@@ -30,6 +30,18 @@ class Settings(BaseSettings):
 
     auth_rate_limit_per_minute: int = Field(default=120, ge=1)  # per signed-in user
     api_docs_enabled: bool = False
+    cors_origins: str = (
+        "https://frontend-ashy-three-96.vercel.app,"
+        "https://async-document-processing-k1k2.onrender.com,"
+        "http://localhost:3000,"
+        "http://localhost:3003,"
+        "http://127.0.0.1:3000,"
+        "http://127.0.0.1:3003"
+    )
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
 
     # Object storage, through the S3 API. The endpoint is left empty for AWS itself.
     s3_endpoint_url: str = ""

@@ -1,83 +1,66 @@
 "use client";
 
+import { SquarePen } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CaseMarks } from "@/components/case-marks";
+import { CaseList } from "@/components/case-list";
+import { Loading, PageHeader } from "@/components/ui/page";
 import { api } from "@/lib/api";
-import { departmentLabel, STATUS_LABEL, when, type ListItem, type Status } from "@/lib/cases";
+import { STATUS_LABEL, type Status } from "@/lib/cases";
+import { CASES_LABEL, ROLE_LABEL } from "@/lib/sections";
 import { useSession } from "@/lib/session";
 
-type Page = { items: ListItem[]; next_cursor: string | null };
+type Summary = { by_status: Partial<Record<Status, number>>; overdue: number | null; escalated: number | null };
 
-export default function Home() {
-  const [status, setStatus] = useState<Status | "">("");
-
-  return (
-    <main>
-      <h1>Cases</h1>
-      <p>
-        <Link href="/cases/new">Report a problem or ask a question</Link>
-      </p>
-      <label>
-        Status{" "}
-        <select value={status} onChange={(e) => setStatus(e.target.value as Status | "")}>
-          <option value="">All</option>
-          {Object.entries(STATUS_LABEL).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {/* A new filter starts a new list. */}
-      <CaseList key={status} status={status} />
-    </main>
-  );
-}
-
-function CaseList({ status }: { status: Status | "" }) {
-  const { auth } = useSession();
-  const [cursor, setCursor] = useState("");
-  const [pages, setPages] = useState<Record<string, Page>>({});
+export default function Dashboard() {
+  const { auth, me } = useSession();
+  const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const query = new URLSearchParams();
-    if (status) query.set("status", status);
-    if (cursor) query.set("cursor", cursor);
-    api<Page>(auth, `/v1/cases?${query}`)
-      .then((page) => setPages((current) => ({ ...current, [cursor]: page })))
+    api<Summary>(auth, "/v1/cases/summary")
+      .then(setSummary)
       .catch((e: Error) => setError(e.message));
-  }, [auth, status, cursor]);
+  }, [auth]);
 
-  const loaded = Object.values(pages);
-  const items = loaded.flatMap((page) => page.items);
-  const next = pages[cursor]?.next_cursor;
+  const by = summary?.by_status ?? {};
+  const cards: [string, number][] = [
+    ["Total", Object.values(by).reduce((sum, n) => sum + n, 0)],
+    ...(Object.entries(STATUS_LABEL) as [Status, string][]).map(
+      ([status, label]): [string, number] => [label, by[status] ?? 0],
+    ),
+  ];
+  if (summary?.overdue != null) cards.push(["Overdue", summary.overdue]);
+  if (summary?.escalated != null) cards.push(["Escalated", summary.escalated]);
 
-  if (error) return <p role="alert">{error}</p>;
-  if (!loaded.length) return <p>Loading…</p>;
-  if (!items.length) return <p>No cases yet.</p>;
+  // A count that needs someone's attention stands out once it is above zero.
+  const tone: Record<string, string> = { Overdue: "text-danger", Escalated: "text-danger" };
+
   return (
-    <>
-      <ul className="cases">
-        {items.map((item) => (
-          <li key={item.id}>
-            <Link href={`/cases/${item.id}`}>{item.tracking_id}</Link> · {STATUS_LABEL[item.status]} ·{" "}
-            {departmentLabel(item.department)} · {item.ward}
-            <br />
-            {item.excerpt}
-            {item.priority && item.deadline_at && (
-              <>
-                <br />
-                {item.priority} priority · due {when(item.deadline_at)}
-                <CaseMarks atRisk={item.at_risk} overdue={item.overdue} level={item.escalation_level} />
-                {item.report_count !== undefined && ` · ${item.report_count} report(s)`}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-      {next && <button onClick={() => setCursor(next)}>More</button>}
-    </>
+    <main>
+      <PageHeader
+        title="Dashboard"
+        about={`${ROLE_LABEL[me.role]}${me.department ? ` · ${me.department}` : ""} · ${CASES_LABEL[me.scope]}`}
+      >
+        <Link href="/cases/new" className="btn">
+          <SquarePen className="h-4 w-4" />
+          Report a problem or ask a question
+        </Link>
+      </PageHeader>
+      {error && <p role="alert">{error}</p>}
+      {!summary && !error && <Loading rows={1} />}
+      {summary && (
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
+          {cards.map(([label, value]) => (
+            <div key={label} className="card !p-4">
+              <dt className="text-xs font-medium text-muted">{label}</dt>
+              <dd className={`mt-1 text-3xl font-semibold tabular-nums ${value ? (tone[label] ?? "") : ""}`}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <h2>Latest cases</h2>
+      <CaseList empty="No cases yet." limit={5} />
+    </main>
   );
 }

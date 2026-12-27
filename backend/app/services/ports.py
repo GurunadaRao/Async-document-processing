@@ -9,6 +9,7 @@ from uuid import UUID
 
 from app.domain.cases import (
     Case,
+    CaseCounts,
     CaseType,
     Dispute,
     Event,
@@ -177,7 +178,9 @@ class CaseRepository(Protocol):
         after: Position | None,
         limit: int,
         now: datetime,
+        escalated: bool = False,
     ) -> list[ListedCase]: ...
+    async def case_counts(self, uid: str, scope: Scope, now: datetime) -> CaseCounts: ...
 
 
 class CaseStore(Protocol):

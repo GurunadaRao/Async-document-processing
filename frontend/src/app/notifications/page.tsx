@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PushToggle } from "@/components/push-toggle";
+import { Empty, Loading, PageHeader } from "@/components/ui/page";
 import { api } from "@/lib/api";
 import { when } from "@/lib/cases";
 import { NOTICE, type Notice, type NoticePage } from "@/lib/notifications";
@@ -34,23 +35,27 @@ export default function Notifications() {
 
   return (
     <main>
-      <p>
-        <Link href="/">← Cases</Link>
-      </p>
-      <h1>Notifications</h1>
-      <PushToggle />
+      <PageHeader title="Notifications">
+        <PushToggle />
+      </PageHeader>
       {error && <p role="alert">{error}</p>}
-      {!loaded.length && !error && <p>Loading…</p>}
-      {loaded.length > 0 && !items.length && <p>Nothing yet.</p>}
+      {!loaded.length && !error && <Loading />}
+      {loaded.length > 0 && !items.length && <Empty>Nothing yet.</Empty>}
       <ul className="cases">
         {items.map((item) => (
-          <li key={item.id}>
-            <Link href={`/cases/${item.case_id}`} onClick={() => read(item)}>
-              {item.tracking_id}
-            </Link>{" "}
-            · {item.read_at ? NOTICE[item.kind] : <strong>{NOTICE[item.kind]}</strong>}
-            <br />
-            <small>{when(item.created_at)}</small>
+          <li key={item.id} className="linked flex items-start gap-3">
+            {/* Unread is said in words for screen readers, and by weight and a dot on screen. */}
+            <span className={`mt-2 h-2 w-2 flex-shrink-0 rounded-full ${item.read_at ? "bg-line" : "bg-accent"}`} />
+            <div className="min-w-0">
+              <p className={`!my-0 ${item.read_at ? "text-muted" : "font-semibold"}`}>
+                {!item.read_at && <span className="sr-only">Unread: </span>}
+                {NOTICE[item.kind]}
+              </p>
+              <Link href={`/cases/${item.case_id}`} onClick={() => read(item)} className="stretch">
+                {item.tracking_id}
+              </Link>{" "}
+              <small>· {when(item.created_at)}</small>
+            </div>
           </li>
         ))}
       </ul>

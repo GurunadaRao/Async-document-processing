@@ -94,6 +94,35 @@ def can(
     return user.role in _ROLE_ACTIONS.get(action, frozenset()) and _in_scope(user, department)
 
 
+class Section(StrEnum):
+    """A screen of the website. The list is for the menu; every route still checks for itself."""
+
+    DASHBOARD = "dashboard"
+    CASES = "cases"
+    NEW_CASE = "new_case"
+    APPROVALS = "approvals"
+    ESCALATIONS = "escalations"
+    DOCUMENTS = "documents"
+    PRECEDENTS = "precedents"
+    NOTIFICATIONS = "notifications"
+    AUTHENTICATOR = "authenticator"
+
+
+# Who receives escalated cases (docs/spec.md section 5).
+_ESCALATION_ROLES = frozenset({Role.DEPT_HEAD, Role.COMMISSIONER})
+
+
+def sections(user: User) -> list[Section]:
+    """The screens this user's menu offers, in order."""
+    allowed = {
+        Section.APPROVALS: user.role in _APPROVERS,
+        Section.ESCALATIONS: user.role in _ESCALATION_ROLES,
+        Section.DOCUMENTS: can(user, Action.MANAGE_DOCUMENTS),
+        Section.PRECEDENTS: can(user, Action.MANAGE_DOCUMENTS),
+    }
+    return [section for section in Section if allowed.get(section, True)]
+
+
 class ScopeKind(StrEnum):
     ALL = "all"
     DEPARTMENT_AND_OWN = "department_and_own"

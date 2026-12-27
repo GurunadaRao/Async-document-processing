@@ -13,6 +13,7 @@ from app.api.case_schemas import (
     CaseEvent,
     CaseList,
     CasePrecedent,
+    CaseSummary,
     CitizenCase,
     CitizenItem,
     Dispute,
@@ -202,15 +203,26 @@ async def list_cases(
     user: CurrentUser,
     read_cases: Annotated[ReadCases, Depends(get_read_cases)],
     status: Status | None = None,
+    escalated: bool = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     page: Annotated[str | None, Query(alias="cursor", max_length=200)] = None,
 ) -> CaseList:
     after = cursor.decode(page) if page is not None else None
-    found = await read_cases.list(user, status=status, after=after, limit=limit)
+    found = await read_cases.list(
+        user, status=status, after=after, limit=limit, escalated=escalated
+    )
     return CaseList(
         items=[_item(row) for row in found.items],
         next_cursor=cursor.encode(found.next) if found.next else None,
     )
+
+
+@router.get("/summary")
+async def summary(
+    user: CurrentUser, read_cases: Annotated[ReadCases, Depends(get_read_cases)]
+) -> CaseSummary:
+    counts = await read_cases.counts(user)
+    return CaseSummary.model_validate(asdict(counts))
 
 
 @router.get("/{case_id}")

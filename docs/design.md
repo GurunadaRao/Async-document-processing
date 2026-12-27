@@ -313,6 +313,8 @@ successful run.
 
 | Decision | Reason |
 |:--|:--|
+| The API lists each user's screens (`policy.sections`) | the website never compares roles; hiding a link is not the protection |
+| Tailwind, framer-motion and lucide for the sidebar layout (owner) | a shadcn-style component; `clsx` and `tailwind-merge` come with it |
 | Own authenticator codes, not Identity Platform (owner) | the upgrade asked for a payment card |
 | Script nonces from a Next.js proxy, at the cost of rendering each page per request | a fixed policy cannot allow Next's inline scripts without allowing injected ones too |
 | Triage has its own queue table, written with the case | submitting never waits on AI; a case submitted while AI is off is triaged later |
@@ -354,3 +356,4 @@ successful run.
 | An overloaded or unreachable provider counts as a rate limit | the document is not at fault, so no attempt is used |
 | Officers ask for passages with a button; the question is the first report, redacted | no AI call, and no text sent, unless someone wants it |
 | The parser child gets an empty environment and blocked sockets; its memory limit is Linux only | the block is inside Python, not an OS sandbox; a real one needs a container |
+| Light theme by default with a dark switch kept in a cookie; system fonts; colours only as tokens (`frontend/DESIGN.md`) | no flash, nothing downloaded, nothing the security policy blocks |

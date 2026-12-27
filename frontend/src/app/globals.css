@@ -1,122 +1,243 @@
+@import "tailwindcss";
+
+/* Tokens and rules are described in ../../DESIGN.md. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  color-scheme: light dark;
-  --line: color-mix(in srgb, currentColor 18%, transparent);
-  --soft: color-mix(in srgb, currentColor 5%, transparent);
-  --accent: light-dark(#1d4ed8, #8ab4ff);
+  color-scheme: light;
+  --canvas: #f7f6f3;
+  --surface: #ffffff;
+  --sunken: #efede8;
+  --line: #e4e1da;
+  --line-strong: #cbc7bd;
+  --ink: #1c1b19;
+  --muted: #625e57;
+  --accent: #c2410c;
+  --accent-hover: #9a3412;
+  --on-accent: #ffffff;
+  --info: #1d4ed8;
+  --success: #166534;
+  --warning: #92400e;
+  --danger: #b91c1c;
 }
 
-body {
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: 0 1rem 3rem;
+:root.dark {
+  color-scheme: dark;
+  --canvas: #121110;
+  --surface: #1b1a18;
+  --sunken: #262421;
+  --line: #2f2d29;
+  --line-strong: #47443e;
+  --ink: #f2f0eb;
+  --muted: #a8a399;
+  --accent: #fb923c;
+  --accent-hover: #fdba74;
+  --on-accent: #1c1006;
+  --info: #93c5fd;
+  --success: #86efac;
+  --warning: #fcd34d;
+  --danger: #fca5a5;
 }
 
-a {
-  color: var(--accent);
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-info: var(--info);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-h1 {
-  font-size: 1.6rem;
+/* Plain elements carry the look, so pages need few classes. A utility class still wins. */
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-sm leading-6 text-ink antialiased;
+  }
+
+  main {
+    @apply mx-auto w-full max-w-4xl;
+  }
+
+  a {
+    @apply text-accent underline-offset-2 hover:underline;
+  }
+
+  h1 {
+    @apply text-2xl font-semibold leading-8 tracking-tight;
+  }
+
+  h2 {
+    @apply mb-3 mt-8 text-base font-semibold leading-6;
+  }
+
+  p {
+    @apply my-3;
+  }
+
+  small {
+    @apply text-xs text-muted;
+  }
+
+  button {
+    @apply min-h-9 cursor-pointer rounded-lg border border-line-strong bg-surface px-4 py-1.5 text-sm font-medium text-ink hover:bg-sunken disabled:cursor-default disabled:opacity-50;
+  }
+
+  form button:not([type="button"]) {
+    @apply border-accent bg-accent text-on-accent hover:border-accent-hover hover:bg-accent-hover;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  label {
+    @apply mb-4 block text-sm font-medium;
+  }
+
+  input,
+  select,
+  textarea {
+    @apply rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-normal text-ink;
+  }
+
+  input[type="checkbox"] {
+    @apply mr-1 align-middle accent-accent;
+  }
+
+  input[type="file"]::file-selector-button {
+    @apply mr-3 cursor-pointer rounded-md border border-line-strong bg-sunken px-3 py-1 text-xs font-medium text-ink;
+  }
+
+  form input:not([type="checkbox"]),
+  form select,
+  form textarea {
+    @apply mt-1 block w-full;
+  }
+
+  summary {
+    @apply cursor-pointer font-medium;
+  }
+
+  ul:not([class]),
+  ol:not([class]) {
+    @apply my-3 list-disc pl-5;
+  }
+
+  [role="alert"] {
+    @apply text-danger;
+  }
 }
 
-h2 {
-  font-size: 1.15rem;
-  margin-top: 2rem;
-}
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-surface p-5;
+    overflow-wrap: anywhere;
+  }
 
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--line);
-}
+  .card > :first-child,
+  .card > :first-child > :first-child {
+    margin-top: 0;
+  }
 
-header .brand {
-  font-weight: 700;
-  text-decoration: none;
-}
+  .card > :last-child {
+    margin-bottom: 0;
+  }
 
-header .who {
-  flex: 1;
-  min-width: 12rem;
-  overflow-wrap: anywhere;
-  font-size: 0.85rem;
-  opacity: 0.75;
-}
+  /* A link that looks like the primary button. */
+  .btn {
+    @apply inline-flex min-h-9 items-center gap-2 rounded-lg border border-accent bg-accent px-4 py-1.5 text-sm font-medium text-on-accent hover:border-accent-hover hover:bg-accent-hover hover:no-underline;
+  }
 
-button {
-  font: inherit;
-  padding: 0.45rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.4rem;
-  background: var(--soft);
-  cursor: pointer;
-}
+  /* Housekeeping forms: their button does not compete with the one that finishes the case. */
+  .quiet button {
+    @apply border-line-strong bg-surface text-ink hover:border-line-strong hover:bg-sunken;
+  }
 
-button:hover:not(:disabled) {
-  border-color: var(--accent);
-}
+  .btn-danger {
+    @apply border-danger text-danger;
+  }
 
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
+  /* Google's own values (developers.google.com/identity/branding-guidelines). */
+  .google {
+    @apply flex min-h-11 w-full items-center justify-center gap-2.5 px-3;
+    background: #ffffff;
+    border-color: #747775;
+    color: #1f1f1f;
+  }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+  .google:hover {
+    background: #f7f8f8;
+  }
 
-label {
-  display: block;
-  margin-bottom: 1rem;
-}
+  .dark .google {
+    background: #131314;
+    border-color: #8e918f;
+    color: #e3e3e3;
+  }
 
-form input,
-form select,
-form textarea {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.5rem;
-  font: inherit;
-  border: 1px solid var(--line);
-  border-radius: 0.4rem;
-}
+  .badge {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 text-xs font-medium leading-5;
+    color: var(--tone, var(--muted));
+    background: color-mix(in srgb, var(--tone, var(--muted)) 9%, var(--surface));
+    border-color: color-mix(in srgb, var(--tone, var(--muted)) 25%, var(--surface));
+  }
 
-form input[type="checkbox"] {
-  display: inline;
-  width: auto;
-}
+  .tone-info {
+    --tone: var(--info);
+  }
 
-.cases {
-  list-style: none;
-  padding: 0;
-}
+  .tone-success {
+    --tone: var(--success);
+  }
 
-.cases li {
-  margin-bottom: 0.75rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--soft);
-  overflow-wrap: anywhere;
-}
+  .tone-warning {
+    --tone: var(--warning);
+  }
 
-[role="alert"] {
-  color: light-dark(#b91c1c, #ff9d9d);
-}
+  .tone-danger {
+    --tone: var(--danger);
+  }
 
-.photo {
-  max-width: 100%;
-  border-radius: 0.5rem;
-}
+  .tone-accent {
+    --tone: var(--accent);
+  }
 
-.text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  .cases {
+    @apply my-4 flex list-none flex-col gap-3 p-0;
+  }
+
+  .cases > li {
+    @apply relative rounded-xl border border-line bg-surface p-4;
+    overflow-wrap: anywhere;
+  }
+
+  /* The whole card opens what its one link names. */
+  .cases > li.linked {
+    @apply transition-colors hover:border-line-strong hover:bg-sunken;
+  }
+
+  .linked .stretch::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .photo {
+    @apply max-w-full rounded-lg;
+  }
+
+  .text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }

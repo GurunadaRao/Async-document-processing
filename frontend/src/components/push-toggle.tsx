@@ -29,7 +29,7 @@ export function PushToggle() {
   }
 
   return (
-    <p>
+    <p className="!my-0">
       <button disabled={busy} onClick={change}>
         {on ? "Stop notifications on this browser" : "Notify me on this browser"}
       </button>
