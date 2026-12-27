@@ -203,7 +203,7 @@ Document: `{id, filename, status, attempts, error, size_bytes, replaces_id, crea
 
 ## Current code
 
-Built today: `/healthz`, the Session routes above, and `POST /cases`, `GET /cases` and
+Built today: `/`, `/healthz`, the Session routes above, and `POST /cases`, `GET /cases` and
 `GET /cases/{id}`, and the start, resolve, approve, priority, reassign, dispute and rating actions.
 The admin document routes are built. An upload without a `Content-Length` is 400. Uploads stay
 `queued` until the worker runs with AI on.

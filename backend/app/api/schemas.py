@@ -9,6 +9,12 @@ class Health(BaseModel):
     status: str
 
 
+class ServiceInfo(BaseModel):
+    name: str
+    status: str
+    docs: str | None = None
+
+
 class AuthConfig(BaseModel):
     apiKey: str
     authDomain: str

@@ -268,12 +268,19 @@ def test_security_headers_and_hidden_docs(server: Server) -> None:
         assert "access-control-allow-origin" not in response.headers
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert server.client.get(path).status_code == 404
+    root = server.client.get("/")
+    assert root.status_code == 200
+    assert root.json() == {"name": "V-MAX", "status": "ok", "docs": None}
 
 
 def test_docs_can_be_switched_on() -> None:
     client = TestClient(create_app(settings(api_docs_enabled=True)))
     paths = client.get("/openapi.json").json()["paths"]
-    assert {"/v1/auth/me", "/v1/auth/logout"} <= paths.keys()
+    assert {"/", "/v1/auth/me", "/v1/auth/logout"} <= paths.keys()
+    root = client.get("/")
+    assert root.status_code == 200
+    assert root.json() == {"name": "V-MAX", "status": "ok", "docs": "/docs"}
+    assert client.get("/docs").status_code == 200
 
 
 def test_unexpected_errors_reveal_nothing(server: Server) -> None:

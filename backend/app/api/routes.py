@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request
 
 from app.api.auth import CurrentUser, get_authenticator
 from app.api.devices import get_devices
-from app.api.schemas import AuthConfig, Departments, Health, Me
+from app.api.schemas import AuthConfig, Departments, Health, Me, ServiceInfo
 from app.config import Settings
 from app.domain.departments import DEPARTMENTS
 from app.domain.errors import DatabaseUnavailable
@@ -15,6 +15,16 @@ from app.services.push import Devices
 
 router = APIRouter()
 logger = logging.getLogger("vmax.auth")
+
+
+@router.get("/")
+async def root(request: Request) -> ServiceInfo:
+    cfg: Settings = request.app.state.settings
+    return ServiceInfo(
+        name="V-MAX",
+        status="ok",
+        docs="/docs" if cfg.api_docs_enabled else None,
+    )
 
 
 @router.get("/healthz")
