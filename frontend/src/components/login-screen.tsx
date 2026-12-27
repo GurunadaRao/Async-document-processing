@@ -18,7 +18,7 @@ export function LoginScreen({ title, about, children }: { title: string; about: 
       <aside className="hidden flex-col justify-between gap-10 bg-accent p-12 text-on-accent lg:flex">
         <div className="flex items-center gap-3 text-lg font-semibold">
           <Mark className="bg-on-accent" />
-          V-MAX
+          NagarSethu
         </div>
         <div className="max-w-md">
           <p className="!mt-0 text-4xl font-semibold leading-tight tracking-tight">
@@ -41,7 +41,7 @@ export function LoginScreen({ title, about, children }: { title: string; about: 
       <main className="flex !max-w-sm flex-col justify-center px-6 py-10">
         <div className="mb-10 flex items-center gap-3 text-lg font-semibold lg:hidden">
           <Mark className="bg-accent" />
-          V-MAX
+          NagarSethu
         </div>
         <h1>{title}</h1>
         <p className="!mb-8 !mt-2 text-muted">{about}</p>

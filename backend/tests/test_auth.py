@@ -270,7 +270,7 @@ def test_security_headers_and_hidden_docs(server: Server) -> None:
         assert server.client.get(path).status_code == 404
     root = server.client.get("/")
     assert root.status_code == 200
-    assert root.json() == {"name": "V-MAX", "status": "ok", "docs": None}
+    assert root.json() == {"name": "NagarSethu", "status": "ok", "docs": None}
 
 
 def test_docs_can_be_switched_on() -> None:
@@ -279,7 +279,7 @@ def test_docs_can_be_switched_on() -> None:
     assert {"/", "/v1/auth/me", "/v1/auth/logout"} <= paths.keys()
     root = client.get("/")
     assert root.status_code == 200
-    assert root.json() == {"name": "V-MAX", "status": "ok", "docs": "/docs"}
+    assert root.json() == {"name": "NagarSethu", "status": "ok", "docs": "/docs"}
     assert client.get("/docs").status_code == 200
 
 

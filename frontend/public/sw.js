@@ -13,7 +13,7 @@ const CASE_ID = /^[0-9a-f-]{36}$/;
 self.addEventListener("push", (event) => {
   const data = event.data?.json()?.data ?? {};
   event.waitUntil(
-    self.registration.showNotification(NOTICE[data.kind] ?? "V-MAX", {
+    self.registration.showNotification(NOTICE[data.kind] ?? "NagarSethu", {
       body: data.tracking_id ?? "",
       tag: `${data.case_id} ${data.kind}`,
       data: { url: CASE_ID.test(data.case_id) ? `/cases/${data.case_id}` : "/notifications" },

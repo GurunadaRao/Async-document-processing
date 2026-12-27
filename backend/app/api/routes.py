@@ -21,7 +21,7 @@ logger = logging.getLogger("vmax.auth")
 async def root(request: Request) -> ServiceInfo:
     cfg: Settings = request.app.state.settings
     return ServiceInfo(
-        name="V-MAX",
+        name="NagarSethu",
         status="ok",
         docs="/docs" if cfg.api_docs_enabled else None,
     )

@@ -71,7 +71,7 @@ def create_app(
         await engine.dispose()
 
     app = FastAPI(
-        title="V-MAX",
+        title="NagarSethu",
         lifespan=lifespan,
         docs_url="/docs" if docs else None,
         openapi_url="/openapi.json" if docs else None,
