@@ -283,6 +283,22 @@ def test_docs_can_be_switched_on() -> None:
     assert client.get("/docs").status_code == 200
 
 
+def test_cors_allows_configured_origins(server: Server) -> None:
+    for origin in (
+        "https://frontend-ashy-three-96.vercel.app",
+        "https://async-document-processing-k1k2.onrender.com",
+    ):
+        preflight = server.client.options(
+            "/healthz",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers["access-control-allow-origin"] == origin
+
+
 def test_unexpected_errors_reveal_nothing(server: Server) -> None:
     def boom() -> None:
         raise RuntimeError("database password is hunter2")
