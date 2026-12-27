@@ -128,7 +128,7 @@ function Brand() {
       <span className="h-5 w-6 flex-shrink-0 rounded-bl-sm rounded-br-lg rounded-tl-lg rounded-tr-sm bg-accent" />
       {open && (
         <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="whitespace-pre font-semibold">
-          V-MAX
+          NagarSethu
         </motion.span>
       )}
     </div>

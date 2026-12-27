@@ -39,4 +39,4 @@ def matching_step(secret: str, code: str, now: datetime, last_step: int) -> int 
 
 def setup_uri(secret: str, account: str) -> str:
     """What an authenticator app on the same device opens."""
-    return f"otpauth://totp/V-MAX:{quote(account)}?secret={secret}&issuer=V-MAX"
+    return f"otpauth://totp/NagarSethu:{quote(account)}?secret={secret}&issuer=NagarSethu"

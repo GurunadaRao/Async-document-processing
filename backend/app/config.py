@@ -19,6 +19,7 @@ class Settings(BaseSettings):
 
     firebase_project_id: str = ""
     firebase_credentials_path: str = ""
+    firebase_credentials_json: str = ""
     google_application_credentials: str = ""
     firebase_web_api_key: str = ""
     firebase_auth_domain: str = ""

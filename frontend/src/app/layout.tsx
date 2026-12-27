@@ -5,7 +5,7 @@ import { SessionProvider } from "@/lib/session";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "V-MAX",
+  title: "NagarSethu",
   description: "Citizen grievance redressal",
 };
 

@@ -100,7 +100,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return (
     <LoginScreen
       title={code ? "Enter your code" : "Sign in"}
-      about={code ? "One more step for staff accounts." : "Use your Google account. V-MAX never sees your password."}
+      about={code ? "One more step for staff accounts." : "Use your Google account. NagarSethu never sees your password."}
     >
       {error && <p role="alert">{error}</p>}
       {checking ? (

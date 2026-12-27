@@ -82,7 +82,7 @@ export const MobileSidebar = ({ className, children, ...props }: React.Component
       className="h-14 px-4 flex md:hidden items-center justify-between bg-surface border-b border-line w-full"
       {...props}
     >
-      <span className="font-semibold">V-MAX</span>
+      <span className="font-semibold">NagarSethu</span>
       <button type="button" aria-label="Open menu" className="border-0 bg-transparent p-2" onClick={() => setOpen(true)}>
         <Menu className="h-6 w-6" />
       </button>
