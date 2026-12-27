@@ -1,0 +1,1 @@
+CREATE DATABASE vmax_test;

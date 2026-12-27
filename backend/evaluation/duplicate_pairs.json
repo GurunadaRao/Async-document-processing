@@ -1,0 +1,34 @@
+{
+  "same": [
+    ["Burst pipe on the main road, water is gushing out", "Water pipe has broken near the main road and is flooding it"],
+    ["Street pipe is leaking", "Water is leaking from the pipeline on our street since morning"],
+    ["No water supply in our lane since yesterday", "We are not getting tap water from yesterday"],
+    ["Tap water is brown and smells bad", "Dirty, foul smelling water is coming from the taps"],
+    ["Big pothole in front of the school", "There is a large hole in the road outside the school gate"],
+    ["The road has caved in near the bus stop", "Road surface collapsed beside the bus stand"],
+    ["Garbage has not been collected for a week", "Waste is piling up, no one picked up the trash in seven days"],
+    ["Drain is blocked and sewage is overflowing", "Sewage water overflowing on the road because the drain is choked"],
+    ["Dead dog lying on the roadside", "There is a dead animal by the side of the road, it smells"],
+    ["Street light not working near the temple", "The lamp post by the temple has been dark for three nights"],
+    ["Electric wire is hanging low over the footpath", "A live cable is dangling near the pavement"],
+    ["Power cut in our area since last night", "No electricity in the whole colony from yesterday night"],
+    ["pani pipe phut gaya hai, road pe paani beh raha hai", "Water pipe burst, water flowing all over the road"],
+    ["maa veedhilo current ledu", "No power supply in our street"]
+  ],
+  "different": [
+    ["Burst pipe on the main road, water is gushing out", "No water supply in our lane since yesterday"],
+    ["Street pipe is leaking", "Tap water is brown and smells bad"],
+    ["No water supply in our lane since yesterday", "Water pressure is very low on the second floor"],
+    ["Water meter is broken", "Water is leaking from the pipeline on our street"],
+    ["Public tap is leaking", "Manhole cover of the water line is missing"],
+    ["Big pothole in front of the school", "Speed breaker needed in front of the school"],
+    ["The road has caved in near the bus stop", "Tree has fallen and is blocking the road near the bus stop"],
+    ["Zebra crossing paint has faded", "Large pothole on the road"],
+    ["Garbage has not been collected for a week", "Drain is blocked and sewage is overflowing"],
+    ["Dead dog lying on the roadside", "Stray dogs are chasing people on the road"],
+    ["Public toilet is very dirty", "Garbage bin is overflowing next to the market"],
+    ["Street light not working near the temple", "Power cut in our area since last night"],
+    ["Electric wire is hanging low over the footpath", "Street light stays on all day"],
+    ["Transformer is making sparks", "My electricity bill is wrong this month"]
+  ]
+}

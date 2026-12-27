@@ -1,0 +1,150 @@
+{
+ "documents": [
+  {
+   "name": "burst-water-main.docx",
+   "title": "Burst water main",
+   "text": "Made-up demonstration procedure. A burst main pipe is treated as critical. The duty engineer closes the nearest isolation valve within 1 hour, arranges tanker supply for affected streets and completes the repair within 4 hours."
+  },
+  {
+   "name": "low-water-pressure.docx",
+   "title": "Low water pressure",
+   "text": "Made-up demonstration procedure. Low pressure complaints are checked at the ward's supply hour. The valve operator confirms the valve setting, then tests for a hidden leak or an illegal pumping connection. Restore normal pressure within 48 hours."
+  },
+  {
+   "name": "contaminated-water.docx",
+   "title": "Discoloured or smelly drinking water",
+   "text": "Made-up demonstration procedure. Water that is coloured, smells or causes illness is high priority. Collect a sample the same day, send it to the laboratory, flush the line and search for a sewage cross-connection. Advise residents to boil water until cleared."
+  },
+  {
+   "name": "water-meter-billing.docx",
+   "title": "Water meter and billing disputes",
+   "text": "Made-up demonstration procedure. For a disputed water bill, the revenue clerk reads the meter again, compares the last six readings and tests the meter if it is suspected to be faulty. A corrected bill is issued within 15 days."
+  },
+  {
+   "name": "new-water-connection.docx",
+   "title": "New domestic water connection",
+   "text": "Made-up demonstration procedure. An applicant submits proof of ownership and the building plan. After a site inspection and payment of the deposit, the connection is laid within 30 days."
+  },
+  {
+   "name": "pothole-repair.docx",
+   "title": "Pothole repair",
+   "text": "Made-up demonstration procedure. Potholes on main roads are filled within 72 hours and on residential lanes within 7 days. A pothole near a school or hospital is barricaded the same day."
+  },
+  {
+   "name": "road-cave-in.docx",
+   "title": "Road cave-in",
+   "text": "Made-up demonstration procedure. A collapsed or sinking road surface is critical. Barricade the area at once, divert traffic, check for a broken drain or water line underneath and begin reinstatement within 24 hours."
+  },
+  {
+   "name": "footpath-encroachment.docx",
+   "title": "Footpath encroachment",
+   "text": "Made-up demonstration procedure. Stalls, debris or building material blocking a footpath are served a notice of 48 hours. If not cleared, the enforcement team removes the material and records it."
+  },
+  {
+   "name": "missed-garbage.docx",
+   "title": "Missed household waste collection",
+   "text": "Made-up demonstration procedure. If door to door collection is missed, the sanitary inspector sends a vehicle the same or next day and checks the route log. Three misses in a month are reported to the contractor with a penalty."
+  },
+  {
+   "name": "dead-animal.docx",
+   "title": "Dead animal removal",
+   "text": "Made-up demonstration procedure. A carcass on a public road is removed within 4 hours by the sanitation team, disposed of at the designated ground and the spot is disinfected."
+  },
+  {
+   "name": "blocked-drain.docx",
+   "title": "Blocked or overflowing drain",
+   "text": "Made-up demonstration procedure. An overflowing sewer or storm drain is desilted or jetted within 24 hours. Workers must not enter a manhole without gas testing and protective equipment."
+  },
+  {
+   "name": "mosquito-fogging.docx",
+   "title": "Mosquito control",
+   "text": "Made-up demonstration procedure. On a report of stagnant water or a rise in dengue or malaria cases, the health worker treats breeding sites with larvicide and arranges fogging within 3 days."
+  },
+  {
+   "name": "streetlight-fault.docx",
+   "title": "Street light not working",
+   "text": "Made-up demonstration procedure. A single failed street light is replaced within 48 hours. If a whole stretch is dark, the line, timer and feeder pillar are checked the same evening."
+  },
+  {
+   "name": "fallen-power-line.docx",
+   "title": "Fallen or sparking electric wire",
+   "text": "Made-up demonstration procedure. A hanging, fallen or sparking wire is an emergency. Cut off supply to the feeder immediately, keep people at least 10 metres away and repair before restoring power."
+  },
+  {
+   "name": "transformer-noise.docx",
+   "title": "Faulty distribution transformer",
+   "text": "Made-up demonstration procedure. A transformer that hums loudly, smokes or leaks oil is inspected within 6 hours. Load is shifted before oil top-up or replacement."
+  },
+  {
+   "name": "stray-dogs.docx",
+   "title": "Stray dog complaints",
+   "text": "Made-up demonstration procedure. Aggressive or biting stray dogs are caught by the animal birth control team for sterilisation and vaccination, then returned as the law requires. A bite victim is sent to the nearest health centre."
+  }
+ ],
+ "questions": [
+  {
+   "question": "The pipe under our road has broken and water is gushing everywhere",
+   "file": "burst-water-main.docx"
+  },
+  {
+   "question": "Taps are barely dripping in our street for three days",
+   "file": "low-water-pressure.docx"
+  },
+  {
+   "question": "Water from the tap is brown and my children have stomach ache",
+   "file": "contaminated-water.docx"
+  },
+  {
+   "question": "My water charges doubled this month though we were away",
+   "file": "water-meter-billing.docx"
+  },
+  {
+   "question": "I built a house and want a tap connection",
+   "file": "new-water-connection.docx"
+  },
+  {
+   "question": "There is a big hole in the road outside the school, bikes keep hitting it",
+   "file": "pothole-repair.docx"
+  },
+  {
+   "question": "The road has suddenly sunk and a car almost fell in",
+   "file": "road-cave-in.docx"
+  },
+  {
+   "question": "Vendors and bricks have taken over the pavement so we walk on the road",
+   "file": "footpath-encroachment.docx"
+  },
+  {
+   "question": "Nobody came to pick up our trash this week",
+   "file": "missed-garbage.docx"
+  },
+  {
+   "question": "A dead dog has been lying near the bus stop since morning",
+   "file": "dead-animal.docx"
+  },
+  {
+   "question": "Dirty sewage is flowing onto the street from the gutter",
+   "file": "blocked-drain.docx"
+  },
+  {
+   "question": "So many mosquitoes and two neighbours have dengue fever",
+   "file": "mosquito-fogging.docx"
+  },
+  {
+   "question": "Our lane is completely dark at night because the lamp is out",
+   "file": "streetlight-fault.docx"
+  },
+  {
+   "question": "A live cable is lying on the ground giving sparks",
+   "file": "fallen-power-line.docx"
+  },
+  {
+   "question": "The big electricity box on the pole is smoking and leaking oil",
+   "file": "transformer-noise.docx"
+  },
+  {
+   "question": "A pack of dogs chased and bit a child in our colony",
+   "file": "stray-dogs.docx"
+  }
+ ]
+}
