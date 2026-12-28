@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from app.domain import cases, drafts, triage
 from app.domain.cases import Case, CaseType
 from app.domain.departments import UNASSIGNED
+from app.domain.documents import FoundPassage
 from app.domain.drafts import Draft
 from app.domain.errors import ProviderBusy, ProviderFailed
 from app.domain.ingestion import redact
@@ -125,8 +126,7 @@ class TriageCase:
             await repo.add_event(case.id, "system", "priority_changed", now, change)
 
     async def _draft(self, case_type: CaseType, description: str) -> Draft | None:
-        vector = await self._embedder.embed_query(description)
-        passages = await self._search.nearest(vector, self._embedder.model, drafts.PASSAGES)
+        passages = await self._retrieve(description)
         if not passages:
             return None
         instructions = (
@@ -136,6 +136,27 @@ class TriageCase:
             instructions, drafts.request_text(description, passages), drafts.SCHEMA
         )
         return drafts.accept(reply, passages)
+
+    async def _retrieve(self, description: str) -> list[FoundPassage]:
+        """Search, and grade what came back. If none of it is close, the model may choose other
+        words and search again, or stop."""
+        query = description
+        for searches in range(1, drafts.MAX_SEARCHES + 1):
+            vector = await self._embedder.embed_query(query)
+            found = await self._search.nearest(vector, self._embedder.model, drafts.PASSAGES)
+            passages = drafts.relevant(found)
+            if passages or not found or searches == drafts.MAX_SEARCHES:
+                return passages
+            reply = await self._model.generate(
+                drafts.REWRITE_INSTRUCTIONS,
+                drafts.rewrite_text(description),
+                drafts.REWRITE_SCHEMA,
+            )
+            rewritten = drafts.accept_rewrite(reply, query)
+            if rewritten is None:
+                return []
+            query = redact(rewritten)
+        return []
 
     async def _fail(self, claim: TriageClaim) -> None:
         now = self._clock()

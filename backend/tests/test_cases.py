@@ -316,6 +316,15 @@ def test_an_unreachable_database_is_503() -> None:
     assert response.json()["error"]["code"] == "unavailable"
 
 
+def test_readiness_follows_the_database() -> None:
+    nothing = make_url(URL).set(host="127.0.0.1", port=1)
+    for url, status in ((URL, 200), (nothing.render_as_string(hide_password=False), 503)):
+        settings = Settings(_env_file=None, vmax_database_url=url)
+        with TestClient(create_app(settings, verifier=NameVerifier())) as client:
+            assert client.get("/healthz").status_code == 200
+            assert client.get("/readyz").status_code == status
+
+
 def test_counts_and_the_escalated_list_follow_the_scope(client: TestClient) -> None:
     case = submit(client, "asha").json()["id"]
     assert submit(client, "ravi").status_code == 201

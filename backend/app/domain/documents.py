@@ -89,3 +89,4 @@ class FoundPassage:
     page: int | None
     text: str
     kind: str = "document"  # or "precedent", whose id and title stand in for the file's
+    distance: float = 0.0  # cosine distance from the question: smaller is closer

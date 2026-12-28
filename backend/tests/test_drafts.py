@@ -3,6 +3,7 @@
 import asyncio
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 from uuid import uuid4
@@ -19,6 +20,7 @@ from test_passages import QueryEmbedder, live
 
 from app.adapters.document_repo import SqlPassageSearch
 from app.adapters.drafter import GeminiDrafter
+from app.adapters.embedder import DIMENSIONS
 from app.adapters.triage_repo import SqlTriageStore
 from app.config import Settings
 from app.domain import drafts, triage
@@ -51,6 +53,32 @@ def client(clock: Clock, embedder: QueryEmbedder) -> Iterator[TestClient]:
 
 def reply(**changes: Any) -> dict[str, Any]:
     return {"answerable": True, "answer": " 15 days. ", "sources": [1]} | changes
+
+
+def test_only_passages_near_enough_are_kept() -> None:
+    near = replace(PASSAGE, distance=drafts.MAX_DISTANCE)
+    far = replace(PASSAGE, distance=drafts.MAX_DISTANCE + 0.001)
+    assert drafts.relevant([near, far]) == [near]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None,
+        {"action": "give_up", "query": "water connection"},
+        {"action": "search", "query": "  "},
+        {"action": "search", "query": "x" * (drafts.MAX_QUERY + 1)},
+        {"action": "search", "query": "The Same words"},
+        {"action": "search", "query": 7},
+    ],
+)
+def test_a_rewrite_that_stops_the_search(bad: object) -> None:
+    assert drafts.accept_rewrite(bad, "the same words") is None
+
+
+def test_a_rewrite_that_searches_again() -> None:
+    wanted = {"action": "search", "query": " new water connection "}
+    assert drafts.accept_rewrite(wanted, "no tap at home") == "new water connection"
 
 
 def test_a_supported_answer_is_accepted() -> None:
@@ -123,6 +151,8 @@ class FakeDrafter:
         self.sent: list[str] = []
         self.answer: object = reply()
         self.fail: Exception | None = None
+        self.rewrite: object = {"action": "give_up", "query": ""}
+        self.rewritten: list[str] = []
         self.classified: list[str] = []
         self.verdict: object = {
             "department": "Water",
@@ -132,11 +162,15 @@ class FakeDrafter:
         }
 
     async def generate(self, instructions: str, content: str, schema: dict[str, Any]) -> object:
-        asked = self.classified if schema is triage.SCHEMA else self.sent
+        asked, answer = self.sent, self.answer
+        if schema is triage.SCHEMA:
+            asked, answer = self.classified, self.verdict
+        elif schema is drafts.REWRITE_SCHEMA:
+            asked, answer = self.rewritten, self.rewrite
         asked.append(content)
         if self.fail:
             raise self.fail
-        return self.verdict if schema is triage.SCHEMA else self.answer
+        return answer
 
 
 def work(clock: Clock, embedder: QueryEmbedder, drafter: FakeDrafter) -> bool:
@@ -215,6 +249,50 @@ def test_no_passage_or_no_support_means_no_draft(
     work(later(), embedder, drafter)
     body = seen(client, "chief", other)
     assert (body["draft_state"], body["draft_answer"]) == ("none", None)
+
+
+class ElsewhereEmbedder(QueryEmbedder):
+    """Every question is at a right angle to every passage."""
+
+    async def embed_query(self, text: str) -> list[float]:
+        return [0.0, 1.0] + [0.0] * (DIMENSIONS - 2)
+
+
+@database
+def test_a_far_off_passage_is_not_sent(client: TestClient, clock: Clock) -> None:
+    live(client, "rules.pdf", "Unrelated")
+    drafter = FakeDrafter()
+    case = question(client)
+    assert work(later(), ElsewhereEmbedder(), drafter) is True
+    assert drafter.sent == []
+    assert len(drafter.rewritten) == 1  # asked once, and it gave up
+    assert seen(client, "chief", case)["draft_state"] == "none"
+
+
+class SecondTryEmbedder(ElsewhereEmbedder):
+    """Only the words "new words" are close to the passages."""
+
+    async def embed_query(self, text: str) -> list[float]:
+        self.sent.append(text)
+        if text == "new words":
+            return [1.0] + [0.0] * (DIMENSIONS - 1)
+        return await super().embed_query(text)
+
+
+@database
+@pytest.mark.parametrize("words,drafted", [("new words", 1), ("still far", 0)])
+def test_a_second_search_with_other_words(
+    client: TestClient, clock: Clock, words: str, drafted: int
+) -> None:
+    live(client, "rules.pdf", "Unrelated")
+    drafter = FakeDrafter()
+    drafter.rewrite = {"action": "search", "query": words}
+    question(client)
+    embedder = SecondTryEmbedder()
+    assert work(later(), embedder, drafter) is True
+    assert embedder.sent[-1] == words
+    assert len(drafter.rewritten) == 1  # never a third search
+    assert len(drafter.sent) == drafted
 
 
 @database

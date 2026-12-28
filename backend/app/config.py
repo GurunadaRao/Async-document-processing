@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_draft_model: str = "gemini-3.5-flash"
     ai_enabled: bool = True
+    # For a host with no free worker or scheduler (docs/design.md section 9).
+    run_jobs_in_api: bool = False
 
 
 @lru_cache

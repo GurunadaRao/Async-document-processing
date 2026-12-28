@@ -1,10 +1,13 @@
 """Does search find the right document? Uses the real parser and Gemini model.
 
-    TEST_DATABASE_URL=... uv run python -m evaluation.retrieval [folder]
+    TEST_DATABASE_URL=... uv run python -m evaluation.retrieval [folder] [questions.json]
 
-Without a folder it uses the made-up procedures in `samples.json`. A folder holds your own public
-PDF or DOCX files and a `questions.json`: [{"question": "...", "file": "a.pdf", "expect": "words
+Without a folder it uses the made-up procedures in `samples.json`. A folder holds PDF, DOCX or
+Markdown files and, unless a second path is given, a `questions.json`:
+[{"question": "...", "file": "a.pdf", "expect": "words
 the right passage contains"}]. It WIPES the documents in the test database.
+
+The harder set: `... evaluation.retrieval seed/sops evaluation/hard_questions.json`
 """
 
 import asyncio
@@ -29,6 +32,7 @@ from app.adapters.parser import SubprocessParser
 from app.config import get_settings
 from app.domain.policy import Role, User
 from app.domain.uploads import staging_key
+from app.load_documents import as_docx
 from app.services.ingest_document import IngestDocument
 from app.services.manage_documents import ManageDocuments
 from evaluation.memory_store import MemoryStore
@@ -49,16 +53,20 @@ def _docx(title: str, body: str) -> bytes:
     return buffer.getvalue()
 
 
-def load(folder: str | None) -> tuple[dict[str, bytes], list[dict[str, str]]]:
+def load(
+    folder: str | None, asked: str | None = None
+) -> tuple[dict[str, bytes], list[dict[str, str]]]:
     if folder is None:
         data = json.loads(Path(__file__).with_name("samples.json").read_text(encoding="utf-8"))
         files = {d["name"]: _docx(d["title"], d["text"]) for d in data["documents"]}
         return files, data["questions"]
     root = Path(folder)
-    questions = json.loads((root / "questions.json").read_text(encoding="utf-8"))
+    questions = json.loads(Path(asked or root / "questions.json").read_text(encoding="utf-8"))
     files = {
         p.name: p.read_bytes() for p in root.iterdir() if p.suffix.lower() in (".pdf", ".docx")
     }
+    for p in root.glob("*.md"):  # named and converted as app.load_documents does
+        files[f"{p.stem}.docx"] = as_docx(p.read_text(encoding="utf-8"))
     return files, questions
 
 
@@ -118,7 +126,7 @@ def main() -> None:
     config = Config("alembic.ini")
     config.set_main_option("sqlalchemy.url", URL)
     command.upgrade(config, "head")
-    files, questions = load(sys.argv[1] if len(sys.argv) > 1 else None)
+    files, questions = load(*sys.argv[1:3]) if len(sys.argv) > 1 else load(None)
     sys.exit(0 if asyncio.run(evaluate(files, questions)) else 1)
 
 

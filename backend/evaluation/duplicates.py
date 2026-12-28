@@ -1,10 +1,12 @@
 """How similar are reports of the same problem, and of different ones? Sets the merge cut-off.
 
-`uv run python -m evaluation.duplicates` (needs GEMINI_API_KEY; the pairs are made up).
+`uv run python -m evaluation.duplicates [pairs.json]` (needs GEMINI_API_KEY; the pairs are made
+up). The harder set is `evaluation/hard_pairs.json`.
 """
 
 import asyncio
 import json
+import sys
 from pathlib import Path
 
 from app.adapters.embedder import GeminiEmbedder
@@ -13,7 +15,10 @@ from app.domain.duplicates import SIMILARITY, similarity
 
 
 async def main() -> None:
-    pairs = json.loads((Path(__file__).parent / "duplicate_pairs.json").read_text("utf-8"))
+    path = (
+        Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("duplicate_pairs.json")
+    )
+    pairs = json.loads(path.read_text("utf-8"))
     embedder = GeminiEmbedder(get_settings().gemini_api_key)
     scores: dict[str, list[float]] = {}
     for label, group in pairs.items():
