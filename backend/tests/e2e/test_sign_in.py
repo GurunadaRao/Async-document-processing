@@ -164,13 +164,14 @@ def test_citizen_signs_in_with_google_and_signs_out_everywhere(api: Api) -> None
     assert api.call(google_sign_in(email)["idToken"])[0] == 200
 
 
-def test_password_sign_in_is_refused(api: Api) -> None:
+def test_a_password_account_needs_a_verified_email(api: Api) -> None:
     body = {"email": new_email(), "password": uuid.uuid4().hex, "returnSecureToken": True}
-    account = emulator("accounts:signUp", body)
-    update_account(account["localId"], emailVerified=True)
-    token = emulator("accounts:signInWithPassword", body)["idToken"]
-    status, response = api.call(token)
-    assert (status, response["error"]["code"]) == (403, "provider_not_allowed")
+    account = emulator("accounts:signUp", body)  # what anyone can do for themselves
+    status, response = api.call(emulator("accounts:signInWithPassword", body)["idToken"])
+    assert (status, response["error"]["code"]) == (403, "email_unverified")
+
+    update_account(account["localId"], emailVerified=True)  # what app.demo_logins does
+    assert api.call(emulator("accounts:signInWithPassword", body)["idToken"])[0] == 200
 
 
 def test_unverified_email_is_refused(api: Api) -> None:

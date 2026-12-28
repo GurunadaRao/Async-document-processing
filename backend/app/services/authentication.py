@@ -48,7 +48,7 @@ class Authenticator:
             return user_from_token(replace(verified, second_factor=SECOND_FACTOR))
 
     async def identify(self, token: str) -> VerifiedToken:
-        """A Google sign-in that may still owe its second step."""
+        """A sign-in that may still owe its second step."""
         verified = await self._verified(token)
         check_sign_in(verified)
         return verified

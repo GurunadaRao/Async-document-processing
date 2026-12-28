@@ -175,8 +175,13 @@ def test_logout_revokes_the_token(server: Server) -> None:
     assert server.outcome(token("u2")) == (200, "ok")
 
 
-@pytest.mark.parametrize("provider", ["password", "anonymous", "phone", "custom", None])
-def test_only_google_sign_in_is_allowed(server: Server, provider: str | None) -> None:
+def test_password_sign_in_is_allowed(server: Server) -> None:
+    issued = token(firebase={"sign_in_provider": "password"})
+    assert server.outcome(issued) == (200, "ok")
+
+
+@pytest.mark.parametrize("provider", ["anonymous", "phone", "custom", None])
+def test_other_sign_in_methods_are_refused(server: Server, provider: str | None) -> None:
     issued = token(firebase={"sign_in_provider": provider})
     assert server.outcome(issued) == (403, "provider_not_allowed")
 

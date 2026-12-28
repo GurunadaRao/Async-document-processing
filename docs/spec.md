@@ -210,7 +210,8 @@ How past resolutions improve later ones, without retraining a model.
 - After signing in, a user sees a dashboard with counts of the cases they may see, and a menu of the
   screens their role has.
 - A user can sign out on all devices at once. Too many requests in a minute are refused.
-- Sign-in is with Google only and needs a verified email. Admins, department heads and the
+- Sign-in is with Google, or with an email and password for accounts made by the operator, and
+  needs a verified email. Admins, department heads and the
   commissioner also need an authenticator app code, asked after signing in. It lasts for that
   sign-in, at most 12 hours. Five wrong codes in a row wait 15 minutes.
 - Staff (every role except citizen) are signed out when the browser closes or after 30 minutes
@@ -228,4 +229,4 @@ How past resolutions improve later ones, without retraining a model.
 
 ## 10. Not in the first version
 
-Sign-in without a Google account, several municipalities, mobile apps, email or SMS, OCR of scanned documents, a trained prediction model.
+Self sign-up or password reset for email accounts, several municipalities, mobile apps, email or SMS, OCR of scanned documents, a trained prediction model.

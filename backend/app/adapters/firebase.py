@@ -128,6 +128,15 @@ class FirebaseIdentity:
         except fb_auth.UserNotFoundError as exc:
             raise ValueError("no account with that email; they must sign in once first") from exc
 
+    def ensure_login(self, email: str, password: str) -> None:
+        """An email and password account with this password, marked as verified."""
+        try:
+            uid = fb_auth.get_user_by_email(email, app=self._app).uid
+        except fb_auth.UserNotFoundError:
+            fb_auth.create_user(email=email, password=password, email_verified=True, app=self._app)
+            return
+        fb_auth.update_user(uid, password=password, email_verified=True, app=self._app)
+
     def has_second_factor(self, uid: str) -> bool:
         # The Python SDK has no public accessor for enrolled factors.
         factors = fb_auth.get_user(uid, app=self._app)._data.get("mfaInfo") or []
