@@ -59,18 +59,30 @@ Priority: **P0** before any demo, **P1** before real users, **P2** later. Size: 
 | **5. Scale and release** | ready for one municipality | load tests (section 6); shared rate limit; second API copy; paid or self-hosted model; retention and deletion; security review | targets met and written down |
 | **6. Extensions** | the wider production stack | gateway, Redis, event outbox, AI run records, graph of assets (section 9) | each adds a measured improvement or is removed |
 
-### Action plan for the open features (after Review-1)
+### Task graph to production
 
-Order matters: each step is usable on its own. Size: S about a day, M two to four days, L longer.
+State is the status column; an edge is "needs". Take any node whose needs are done. **Owner** marks
+a node that waits for a decision or for money. Size: S about a day, M two to four days, L longer.
 
-| # | Item | What to build | Size |
-|:--|:--|:--|:--|
-| 1 | Verify node | after `draft`, ask the model whether the cited passages support it; if not, no draft | S |
-| 2 | Officer assignment | assignee on a case; the department head assigns; "my cases" list | M |
-| 3 | Case search | search by tracking ID and words; filter by status, department and priority | M |
-| 4 | Staff admin screen | the admin lists staff and changes roles, with the same checks as `set_role` | M |
-| 5 | Predictive escalation | a risk score from time left, priority, department load and past resolution time; warn before the deadline. A formula first: a trained model needs real history | M |
-| 6 | Telugu | translate the citizen screens first; test whether search finds English procedures from Telugu text | L |
+| Node | Task | Needs | Size | Status |
+|:--|:--|:--|:--|:--|
+| T1 | Verify node; triage as an explicit graph | | S | built, not deployed, not tried on the real model |
+| T2 | Command to reset a lost authenticator | | S | ready |
+| T3 | Officer assignment and "my cases" | | M | ready |
+| T4 | Case search and filters | | M | ready |
+| T5 | Staff admin screen | T2 | M | waits |
+| T6 | Risk score for escalation | | M | ready |
+| T7 | Error tracking, metrics, alerts | | M | ready; the alert service is an owner choice |
+| T8 | Backups and one restore | | S | **owner**: where backups are kept |
+| T9 | Hosting that does not sleep, staging, rollback | | M | **owner**: budget |
+| T10 | Real departments, wards and procedures | | L | **owner**: which municipality |
+| T11 | Larger accuracy sets; re-measure cut-offs | T10 | M | waits |
+| T12 | Model that does not keep citizens' text | T9 | M | **owner**: budget |
+| T13 | Retention period and deletion requests | | M | **owner**: the period |
+| T14 | Telugu | T10 | L | waits |
+| T15 | Remove demo password logins; security review | T5 | M | after the review |
+| T16 | Load tests, failure drills, accessibility | T8, T9 | M | waits |
+| T17 | Trial with five users | T11, T15, T16 | M | waits |
 
 ## 4. Data to seed
 

@@ -268,7 +268,13 @@ always drafts from the citizen's own text. Then it asks the draft model for
 `{answerable, answer, sources}` as JSON. `domain/` accepts the reply only if every source is one of
 the passages sent and the answer is 1 to 4000 characters. Otherwise, or when no passage is near enough (the model is then not asked),
 there is no draft. It is saved only while the case is unresolved and the claim current, with a
-`drafted` event by `system`. Citations keep a copy of each passage. Approving a question whose draft
+`drafted` event by `system`. Citations keep a copy of each passage.
+
+Triage is a graph, in plain Python: `domain/triage_graph.py` holds the shared state and the edges,
+`classify -> retrieve -> grade -> draft -> verify`, with `rewrite` leading back to `retrieve` once.
+`services/triage_case.py` runs one node at a time and logs the path taken. `verify` asks the model
+whether the cited passages support every statement; anything but a plain yes drops the draft. A
+case now costs up to four model calls. Approving a question whose draft
 cites a document that is no longer live needs `sources_rechecked: true`, else 409 `stale_draft`; the
 cited rows are locked for the approval.
 
@@ -334,6 +340,7 @@ happens when the next request wakes it, not on time. A host that stays up should
 | A stale draft is approved only with an explicit recheck, whatever text is sent | the server cannot tell an edited draft from a new answer |
 | Drafting drops passages beyond cosine distance 0.42; the officer's passage list is not cut | search always returns the nearest, however far. Measured answers reached 0.40 and unanswerable questions started at 0.31, so only the clearly unrelated is dropped |
 | Triage may search twice, in plain Python: the model chooses between fixed actions and code bounds the loop | a citizen's words often differ from a procedure's; a graph library would add a dependency for one loop |
+| Triage is an explicit graph with a `verify` node, without a graph library (owner: graph engineering) | every path is in one place and testable without a database; a citation proves a passage was sent, not that it says what the draft says |
 | One municipality, no tenant id | smaller first version |
 | PostgreSQL for all records; files in object storage, uploaded with signed addresses (owner) | files do not pass through the app or grow the database. Replaces "PostgreSQL only" |
 | The S3 API, not one provider's SDK | the provider can be chosen or changed by settings |

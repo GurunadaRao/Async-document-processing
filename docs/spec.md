@@ -184,7 +184,8 @@ starts when the report was made; its reporter is told, and a question gets a new
 - A question's draft is prepared in the background. Only those who may approve its answer see the
   draft and the passages it cites. When no passage is close to the question, the AI may search once more with other words. If none is
   close then, or the documents do not answer it, there is no draft,
-  and the officer writes the answer.
+  and the officer writes the answer. A draft that says more than the passages it cites is discarded
+  by a second AI check.
 
 ### Precedents
 
