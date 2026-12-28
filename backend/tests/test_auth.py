@@ -59,6 +59,9 @@ def credentials_file(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def settings(**values: Any) -> Settings:
+    # These tests need no database. Nothing listens on port 1, so one that is tried is
+    # unavailable on every machine, whatever runs on the default port.
+    values.setdefault("vmax_database_url", "postgresql+asyncpg://none:none@127.0.0.1:1/none")
     return Settings(_env_file=None, **values)
 
 
