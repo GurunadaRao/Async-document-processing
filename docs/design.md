@@ -166,7 +166,7 @@ dependency injection container.
   surface.
 - Checks, in order: size limit; signature, issuer, audience and expiry (10 s clock allowance);
   revocation and disabled account; per-user rate limit (`AUTH_RATE_LIMIT_PER_MINUTE`, default 120);
-  sign-in provider is Google; verified email; second factor where the role needs it.
+  sign-in provider is Google or email and password; verified email; second factor where the role needs it.
 - The rate limit counts verified users only and lives in memory (one API process). Invalid tokens
   are not counted.
 - `POST /v1/auth/logout` revokes the caller's sessions on every device.
@@ -179,6 +179,9 @@ dependency injection container.
   with `demo-`. `/v1/auth/config` then gives the browser the emulator address. Otherwise the API refuses to start if `FIREBASE_AUTH_EMULATOR_HOST` is set.
   Emulator tokens are unsigned.
 - Roles and department are custom claims, set by `python -m app.set_role`. No admin HTTP token.
+- Email and password accounts are for demonstration and are made by `python -m app.demo_logins`,
+  which marks them verified. There is no sign-up screen. An account made directly through
+  Firebase has an unverified email and is refused.
 - `policy.py` is the only place roles are compared. It lists the allowed roles for every action,
   ends in a deny, and provides `case_scope(user)` for list queries.
 - Every request by an `admin`, `dept_head` or `commissioner` requires the TOTP second factor.
@@ -340,7 +343,7 @@ happens when the next request wakes it, not on time. A host that stays up should
 | Gemini free tier for embeddings and drafts (owner: free cloud AI) | no cost; see section 8 for the data rule |
 | Website plus FCM push, no email or SMS (owner) | free, and the database stays the record |
 | Dispute once within 7 days; "Not sure" goes to the commissioner (owner) | officers cannot close a case unchallenged; no misfiled cases by guesswork |
-| Google-only sign-in, citizens included (owner) | one provider to run; people without a Google account cannot file |
+| Google sign-in, plus email and password for demonstration accounts (owner) | reviewers can try each role without a Google account; no sign-up screen or password reset. Passwords are the weakest way in, so remove these accounts before real use |
 | TOTP for `admin`, `dept_head`, `commissioner` (owner) | these accounts see or change the most |
 | `admin` is separate from case roles | uploading rules and handling cases are different jobs |
 | Junior officers are limited to their department | same rule for all non-commissioner officers |

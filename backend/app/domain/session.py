@@ -12,7 +12,7 @@ from app.domain.errors import (
 )
 from app.domain.policy import Role, User, needs_second_factor
 
-ALLOWED_PROVIDER = "google.com"
+ALLOWED_PROVIDERS = frozenset({"google.com", "password"})
 SECOND_FACTOR = "totp"
 RECENT_SIGN_IN = timedelta(hours=1)
 
@@ -32,7 +32,7 @@ class VerifiedToken:
 
 
 def check_sign_in(token: VerifiedToken) -> None:
-    if token.provider != ALLOWED_PROVIDER:
+    if token.provider not in ALLOWED_PROVIDERS:
         raise ProviderNotAllowed
     if not token.email_verified:
         raise EmailUnverified

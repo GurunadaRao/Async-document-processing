@@ -59,6 +59,19 @@ Priority: **P0** before any demo, **P1** before real users, **P2** later. Size: 
 | **5. Scale and release** | ready for one municipality | load tests (section 6); shared rate limit; second API copy; paid or self-hosted model; retention and deletion; security review | targets met and written down |
 | **6. Extensions** | the wider production stack | gateway, Redis, event outbox, AI run records, graph of assets (section 9) | each adds a measured improvement or is removed |
 
+### Action plan for the open features (after Review-1)
+
+Order matters: each step is usable on its own. Size: S about a day, M two to four days, L longer.
+
+| # | Item | What to build | Size |
+|:--|:--|:--|:--|
+| 1 | Verify node | after `draft`, ask the model whether the cited passages support it; if not, no draft | S |
+| 2 | Officer assignment | assignee on a case; the department head assigns; "my cases" list | M |
+| 3 | Case search | search by tracking ID and words; filter by status, department and priority | M |
+| 4 | Staff admin screen | the admin lists staff and changes roles, with the same checks as `set_role` | M |
+| 5 | Predictive escalation | a risk score from time left, priority, department load and past resolution time; warn before the deadline. A formula first: a trained model needs real history | M |
+| 6 | Telugu | translate the citizen screens first; test whether search finds English procedures from Telugu text | L |
+
 ## 4. Data to seed
 
 Rules: the free AI tier may keep and review what it receives, so **only public documents and made-up

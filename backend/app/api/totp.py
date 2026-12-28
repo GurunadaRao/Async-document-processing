@@ -1,4 +1,4 @@
-"""Authenticator codes. These routes need a Google sign-in but, by nature, no second factor."""
+"""Authenticator codes. These routes need a sign-in but, by nature, no second factor."""
 
 from typing import Annotated
 

@@ -25,7 +25,7 @@ class SignInUnavailable(AuthError):
 
 class ProviderNotAllowed(AuthError):
     code = "provider_not_allowed"
-    message = "sign in with Google"
+    message = "sign in with Google, or with email and password"
 
 
 class EmailUnverified(AuthError):

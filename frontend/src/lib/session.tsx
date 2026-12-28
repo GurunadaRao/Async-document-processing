@@ -3,13 +3,14 @@
 import {
   GoogleAuthProvider,
   onIdTokenChanged,
+  signInWithEmailAndPassword,
   signInWithPopup,
   type Auth,
 } from "firebase/auth";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { CodeForm } from "@/components/code-form";
-import { GoogleButton, LoginScreen } from "@/components/login-screen";
+import { GoogleButton, LoginScreen, PasswordForm } from "@/components/login-screen";
 import { api, ApiError } from "@/lib/api";
 import { loadAuth } from "@/lib/firebase";
 import { leave } from "@/lib/push";
@@ -80,6 +81,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     signInWithPopup(loaded, new GoogleAuthProvider()).catch((e: Error) => setError(e.message));
   }
 
+  async function signInWithPassword(loaded: Auth, email: string, password: string) {
+    forgetActivity();
+    setError("");
+    try {
+      await signInWithEmailAndPassword(loaded, email, password);
+    } catch (e) {
+      // One answer for a wrong address and a wrong password, so neither can be probed.
+      const off = (e as { code?: string }).code === "auth/operation-not-allowed";
+      setError(off ? "Email sign-in is not switched on." : "Wrong email or password, or try again shortly.");
+    }
+  }
+
   async function sendCode(loaded: Auth, code: string) {
     await api(loaded, "/v1/auth/totp/verify", { method: "POST", body: JSON.stringify({ code }) });
     setMe(await api<Me>(loaded, "/v1/auth/me"));
@@ -100,7 +113,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return (
     <LoginScreen
       title={code ? "Enter your code" : "Sign in"}
-      about={code ? "One more step for staff accounts." : "Use your Google account. NagarSethu never sees your password."}
+      about={code ? "One more step for staff accounts." : "Use your Google account, or an email and password."}
     >
       {error && <p role="alert">{error}</p>}
       {checking ? (
@@ -113,7 +126,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           </p>
         </>
       ) : (
-        <GoogleButton disabled={!auth} onClick={() => auth && signIn(auth)} />
+        <>
+          <GoogleButton disabled={!auth} onClick={() => auth && signIn(auth)} />
+          <p className="!my-4 text-center text-muted">or</p>
+          <PasswordForm
+            disabled={!auth}
+            onSubmit={(email, password) => auth && signInWithPassword(auth, email, password)}
+          />
+        </>
       )}
     </LoginScreen>
   );

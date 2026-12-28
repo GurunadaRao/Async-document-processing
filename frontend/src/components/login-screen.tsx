@@ -51,6 +51,37 @@ export function LoginScreen({ title, about, children }: { title: string; about: 
   );
 }
 
+export function PasswordForm({
+  disabled,
+  onSubmit,
+}: {
+  disabled: boolean;
+  onSubmit: (email: string, password: string) => void;
+}) {
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        onSubmit(String(data.get("email")), String(data.get("password")));
+      }}
+    >
+      <label>
+        Email
+        <input name="email" type="email" autoComplete="username" required />
+      </label>
+      <label>
+        Password
+        <input name="password" type="password" autoComplete="current-password" required />
+      </label>
+      <button type="submit" disabled={disabled}>
+        Sign in
+      </button>
+    </form>
+  );
+}
+
 /** Google's branding rules fix the colours, the logo and its padding, so this is not themed by us. */
 export function GoogleButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
   return (
