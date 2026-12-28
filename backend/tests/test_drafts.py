@@ -24,8 +24,10 @@ from app.adapters.embedder import DIMENSIONS
 from app.adapters.triage_repo import SqlTriageStore
 from app.config import Settings
 from app.domain import drafts, triage
+from app.domain.cases import CaseType
 from app.domain.documents import FoundPassage
 from app.domain.errors import ProviderBusy, ProviderFailed
+from app.domain.triage_graph import Node, TriageState, next_node
 from app.main import create_app
 from app.services.triage_case import TriageCase
 
@@ -79,6 +81,38 @@ def test_a_rewrite_that_stops_the_search(bad: object) -> None:
 def test_a_rewrite_that_searches_again() -> None:
     wanted = {"action": "search", "query": " new water connection "}
     assert drafts.accept_rewrite(wanted, "no tap at home") == "new water connection"
+
+
+def walk(state: TriageState, node: Node) -> list[Node]:
+    """The path the edges give if no node changes the state."""
+    path = [node]
+    while node is not Node.END and len(path) < 10:
+        node = next_node(node, state)
+        path.append(node)
+    return path
+
+
+def test_the_edges() -> None:
+    far = [replace(PASSAGE, distance=1.0)]
+    problem = TriageState(CaseType.PROBLEM, "leak")
+    assert walk(problem, Node.CLASSIFY) == [Node.CLASSIFY, Node.END]  # needs a site visit
+
+    empty = TriageState(CaseType.QUESTION, "q", searches=1)
+    assert next_node(Node.GRADE, empty) is Node.END
+    assert next_node(Node.GRADE, replace(empty, found=far)) is Node.REWRITE
+    assert next_node(Node.GRADE, replace(empty, found=far, searches=2)) is Node.END
+    assert next_node(Node.GRADE, replace(empty, found=[PASSAGE], passages=[PASSAGE])) is Node.DRAFT
+    assert next_node(Node.REWRITE, replace(empty, query="other words")) is Node.RETRIEVE
+    assert next_node(Node.REWRITE, empty) is Node.END
+    assert next_node(Node.DRAFT, empty) is Node.END  # nothing to check
+    drafted = replace(empty, draft=drafts.accept(reply(), [PASSAGE]))
+    assert walk(drafted, Node.DRAFT) == [Node.DRAFT, Node.VERIFY, Node.END]
+
+
+@pytest.mark.parametrize("bad", [None, {}, {"supported": "true"}, {"supported": False}])
+def test_only_a_plain_yes_supports_a_draft(bad: object) -> None:
+    assert drafts.supported(bad) is False
+    assert drafts.supported({"supported": True}) is True
 
 
 def test_a_supported_answer_is_accepted() -> None:
@@ -153,6 +187,8 @@ class FakeDrafter:
         self.fail: Exception | None = None
         self.rewrite: object = {"action": "give_up", "query": ""}
         self.rewritten: list[str] = []
+        self.verdict_on_draft: object = {"supported": True}
+        self.verified: list[str] = []
         self.classified: list[str] = []
         self.verdict: object = {
             "department": "Water",
@@ -167,6 +203,8 @@ class FakeDrafter:
             asked, answer = self.classified, self.verdict
         elif schema is drafts.REWRITE_SCHEMA:
             asked, answer = self.rewritten, self.rewrite
+        elif schema is drafts.VERIFY_SCHEMA:
+            asked, answer = self.verified, self.verdict_on_draft
         asked.append(content)
         if self.fail:
             raise self.fail
@@ -293,6 +331,20 @@ def test_a_second_search_with_other_words(
     assert embedder.sent[-1] == words
     assert len(drafter.rewritten) == 1  # never a third search
     assert len(drafter.sent) == drafted
+
+
+@database
+def test_a_draft_its_passages_do_not_support_is_dropped(
+    client: TestClient, clock: Clock, embedder: QueryEmbedder
+) -> None:
+    live(client, "rules.pdf", "A connection takes 15 days.")
+    drafter = FakeDrafter()
+    drafter.verdict_on_draft = {"supported": False}
+    case = question(client)
+    assert work(later(), embedder, drafter) is True
+    assert len(drafter.verified) == 1
+    body = seen(client, "chief", case)
+    assert (body["draft_state"], body["draft_answer"]) == ("none", None)
 
 
 @database

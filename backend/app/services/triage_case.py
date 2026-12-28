@@ -1,22 +1,23 @@
 """Use case: triage one waiting case in fixed steps. The worker runs it in a loop.
 
-Classify, retrieve, score, route, draft. The model gets no tools and writes nothing: its replies
+The steps and their order are in `domain/triage_graph.py`; this runs one node at a time and does
+the I/O. The model gets no tools and writes nothing: its replies
 are checked against fixed values and applied like a person's change, as `system`.
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
+from functools import partial
 
 from app.domain import cases, drafts, triage
 from app.domain.cases import Case, CaseType
 from app.domain.departments import UNASSIGNED
-from app.domain.documents import FoundPassage
-from app.domain.drafts import Draft
 from app.domain.errors import ProviderBusy, ProviderFailed
 from app.domain.ingestion import redact
 from app.domain.notifications import Kind
 from app.domain.triage import Classification, TriageClaim
+from app.domain.triage_graph import Node, TriageState, next_node
 from app.services.ports import Drafter, Embedder, PassageSearch, TriageRepository, TriageStore
 
 LEASE = timedelta(minutes=15)
@@ -72,21 +73,78 @@ class TriageCase:
         # No transaction is held while the provider answers.
         description = redact(reports[0].description)
 
-        routine = bool(run.routine)
-        if not run.classified:  # a later attempt does not ask again
-            reply = await self._model.generate(
-                triage.CLASSIFY_INSTRUCTIONS, triage.request_text(description), triage.SCHEMA
-            )
-            verdict = triage.accept(reply)
-            await self._apply(claim, verdict)
-            routine = verdict is not None and verdict.routine
+        state = TriageState(case.type, description, bool(run.routine), query=description)
+        node = Node.CLASSIFY
+        if run.classified:  # a later attempt does not ask again
+            node = next_node(node, state)
+        steps: dict[Node, Callable[[TriageState], Awaitable[None]]] = {
+            Node.CLASSIFY: partial(self._classify, claim),
+            Node.RETRIEVE: self._retrieve,
+            Node.GRADE: self._grade,
+            Node.REWRITE: self._rewrite,
+            Node.DRAFT: self._draft,
+            Node.VERIFY: self._verify,
+        }
+        while node is not Node.END:
+            await steps[node](state)
+            state.path.append(node)
+            node = next_node(node, state)
 
-        draft = None
-        if case.type is CaseType.QUESTION or routine:
-            draft = await self._draft(case.type, description)
         async with self._store.transaction() as repo:
-            saved = await repo.finish(claim, draft, self._clock())
-        logger.info("case %s triaged%s", claim.case_id, ", with a draft" if saved and draft else "")
+            saved = await repo.finish(claim, state.draft, self._clock())
+        logger.info(
+            "case %s triaged%s: %s",
+            claim.case_id,
+            ", with a draft" if saved and state.draft else "",
+            " > ".join(state.path),  # node names only, never the text
+        )
+
+    async def _classify(self, claim: TriageClaim, state: TriageState) -> None:
+        reply = await self._model.generate(
+            triage.CLASSIFY_INSTRUCTIONS, triage.request_text(state.description), triage.SCHEMA
+        )
+        verdict = triage.accept(reply)
+        await self._apply(claim, verdict)
+        state.routine = verdict is not None and verdict.routine
+
+    async def _retrieve(self, state: TriageState) -> None:
+        assert state.query is not None
+        vector = await self._embedder.embed_query(state.query)
+        state.found = await self._search.nearest(vector, self._embedder.model, drafts.PASSAGES)
+        state.searches += 1
+
+    async def _grade(self, state: TriageState) -> None:
+        state.passages = drafts.relevant(state.found)
+
+    async def _rewrite(self, state: TriageState) -> None:
+        """The model chooses other words to search with, or to stop."""
+        reply = await self._model.generate(
+            drafts.REWRITE_INSTRUCTIONS,
+            drafts.rewrite_text(state.description),
+            drafts.REWRITE_SCHEMA,
+        )
+        assert state.query is not None
+        rewritten = drafts.accept_rewrite(reply, state.query)
+        state.query = None if rewritten is None else redact(rewritten)
+
+    async def _draft(self, state: TriageState) -> None:
+        question = state.case_type is CaseType.QUESTION
+        instructions = drafts.INSTRUCTIONS if question else drafts.PROBLEM_INSTRUCTIONS
+        reply = await self._model.generate(
+            instructions, drafts.request_text(state.description, state.passages), drafts.SCHEMA
+        )
+        state.draft = drafts.accept(reply, state.passages)
+
+    async def _verify(self, state: TriageState) -> None:
+        """A draft that says more than its passages do is dropped."""
+        assert state.draft is not None
+        reply = await self._model.generate(
+            drafts.VERIFY_INSTRUCTIONS,
+            drafts.verify_text(state.description, state.draft),
+            drafts.VERIFY_SCHEMA,
+        )
+        if not drafts.supported(reply):
+            state.draft = None
 
     async def _apply(self, claim: TriageClaim, verdict: Classification | None) -> None:
         async with self._store.transaction() as repo:
@@ -124,39 +182,6 @@ class TriageCase:
         if await repo.set_priority(case, priority, deadline, now):
             change = {"from": case.priority.value, "to": priority.value}
             await repo.add_event(case.id, "system", "priority_changed", now, change)
-
-    async def _draft(self, case_type: CaseType, description: str) -> Draft | None:
-        passages = await self._retrieve(description)
-        if not passages:
-            return None
-        instructions = (
-            drafts.INSTRUCTIONS if case_type is CaseType.QUESTION else drafts.PROBLEM_INSTRUCTIONS
-        )
-        reply = await self._model.generate(
-            instructions, drafts.request_text(description, passages), drafts.SCHEMA
-        )
-        return drafts.accept(reply, passages)
-
-    async def _retrieve(self, description: str) -> list[FoundPassage]:
-        """Search, and grade what came back. If none of it is close, the model may choose other
-        words and search again, or stop."""
-        query = description
-        for searches in range(1, drafts.MAX_SEARCHES + 1):
-            vector = await self._embedder.embed_query(query)
-            found = await self._search.nearest(vector, self._embedder.model, drafts.PASSAGES)
-            passages = drafts.relevant(found)
-            if passages or not found or searches == drafts.MAX_SEARCHES:
-                return passages
-            reply = await self._model.generate(
-                drafts.REWRITE_INSTRUCTIONS,
-                drafts.rewrite_text(description),
-                drafts.REWRITE_SCHEMA,
-            )
-            rewritten = drafts.accept_rewrite(reply, query)
-            if rewritten is None:
-                return []
-            query = redact(rewritten)
-        return []
 
     async def _fail(self, claim: TriageClaim) -> None:
         now = self._clock()
