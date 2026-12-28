@@ -11,6 +11,17 @@ export const departmentLabel = (name: string) => (name === "Unassigned" ? "Not s
 
 export const when = (iso: string) => new Date(iso).toLocaleString();
 
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+
+/** "5 minutes ago" for the past week, the date before that. */
+export function ago(iso: string) {
+  const minutes = Math.round((new Date(iso).getTime() - Date.now()) / 60_000);
+  if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
+  if (Math.abs(minutes) < 24 * 60) return relative.format(Math.round(minutes / 60), "hour");
+  if (Math.abs(minutes) < 7 * 24 * 60) return relative.format(Math.round(minutes / (24 * 60)), "day");
+  return new Date(iso).toLocaleDateString();
+}
+
 export type Report = {
   id: string;
   has_photo: boolean;

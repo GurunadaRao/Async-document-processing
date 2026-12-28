@@ -1,6 +1,7 @@
 "use client";
 
 import { GoogleAuthProvider, reauthenticateWithPopup } from "firebase/auth";
+import { ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CodeForm } from "@/components/code-form";
 import { PageHeader } from "@/components/ui/page";
@@ -43,15 +44,23 @@ export default function Authenticator() {
       <PageHeader title="Authenticator app" />
       <div className="card">
       {enrolled ? (
-        <p>Set up on this account. Staff who need it are asked for a code each time they sign in.</p>
+        <p className="flex items-start gap-3">
+          <ShieldCheck className="mt-0.5 h-5 w-5 flex-shrink-0 text-success" />
+          Set up on this account. Staff who need it are asked for a code each time they sign in.
+        </p>
       ) : secret ? (
         <>
-          <p>In your authenticator app, add an account and enter this setup key (time based):</p>
+          <p>
+            <strong>1.</strong> In your authenticator app, add an account and enter this setup key (time based):
+          </p>
           <p>
             <code className="text block rounded-lg bg-sunken px-3 py-2 font-mono text-base">{secret.secret}</code>
           </p>
           <p>
             <a href={secret.uri}>Open in an app on this device</a>
+          </p>
+          <p>
+            <strong>2.</strong> Type the code the app shows to finish.
           </p>
           <CodeForm label="Code the app shows now" onCode={finish} />
         </>

@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowLeft, Check, CircleCheck, Copy, Star } from "lucide-react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { CaseMarks } from "@/components/case-marks";
@@ -17,6 +19,8 @@ export default function CasePage() {
 
   const [version, setVersion] = useState(0);
   const [refused, setRefused] = useState("");
+  // Set by the new-case screen. This page is only drawn in the browser, after sign-in.
+  const [fresh] = useState(() => new URLSearchParams(window.location.search).has("new"));
 
   useEffect(() => {
     api<CitizenCase | StaffCase>(auth, `/v1/cases/${encodeURIComponent(id)}`)
@@ -40,12 +44,29 @@ export default function CasePage() {
 
   return (
     <main className="!max-w-6xl">
+      <nav aria-label="Breadcrumb" className="mb-4">
+        <Link href="/cases" className="inline-flex items-center gap-1 text-muted">
+          <ArrowLeft className="h-4 w-4" />
+          Cases
+        </Link>
+      </nav>
       {error && <p role="alert">{error}</p>}
       {!found && !error && <Loading />}
       {refused && <p role="alert">{refused}</p>}
       {found && (
         <>
           <Header found={found} />
+          {"my_reports" in found && (
+            <>
+              {fresh && (
+                <p role="status" className="!mt-0 flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3">
+                  <CircleCheck className="h-5 w-5 flex-shrink-0 text-success" />
+                  Sent. Keep the number {found.tracking_id} to follow it.
+                </p>
+              )}
+              <Progress found={found} />
+            </>
+          )}
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div className="flex min-w-0 flex-col gap-4">
               <Details found={found} act={act} />
@@ -122,22 +143,27 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
       {"reports" in found && allowed.includes("approve") && (
         <Approve found={found} busy={busy} onSubmit={send("approve")} />
       )}
-      {"priority" in found && allowed.includes("priority") && (
-        <form className="card quiet" onSubmit={send("priority")}>
-          <label>
-            Priority
-            <select name="priority" key={found.priority} defaultValue={found.priority}>
-              {["critical", "high", "medium", "low"].map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button disabled={busy}>Change priority</button>
-        </form>
+      {(allowed.includes("priority") || allowed.includes("reassign")) && (
+        // Housekeeping sits side by side, below the work that finishes the case.
+        <div className="grid gap-4 sm:grid-cols-2">
+        {"priority" in found && allowed.includes("priority") && (
+          <form className="card quiet" onSubmit={send("priority")}>
+            <label>
+              Priority
+              <select name="priority" key={found.priority} defaultValue={found.priority}>
+                {["critical", "high", "medium", "low"].map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button disabled={busy}>Change priority</button>
+          </form>
+        )}
+        {allowed.includes("reassign") && <Reassign current={found.department} busy={busy} onSubmit={send("reassign")} />}
+        </div>
       )}
-      {allowed.includes("reassign") && <Reassign current={found.department} busy={busy} onSubmit={send("reassign")} />}
       {allowed.includes("precedent") && (
         <form className="card" onSubmit={send("precedent")}>
           <h2>Precedent note</h2>
@@ -151,40 +177,92 @@ function Actions({ found, act }: { found: CitizenCase | StaffCase; act: Act }) {
           <button disabled={busy}>Save as precedent</button>
         </form>
       )}
+      {allowed.includes("rating") && <RatingForm busy={busy} onSubmit={send("rating")} />}
       {allowed.includes("dispute") && (
-        <form className="card" onSubmit={send("dispute")}>
-          <h2>Not fixed?</h2>
-          <label>
-            Say what is still wrong. The case reopens, once.
-            <textarea name="reason" required minLength={3} maxLength={1000} rows={3} />
-          </label>
-          <button disabled={busy}>Dispute the resolution</button>
-        </form>
-      )}
-      {allowed.includes("rating") && (
-        <form className="card" onSubmit={send("rating")}>
-          <h2>Rate the outcome</h2>
-          <label>
-            Rating
-            <select name="rating" required defaultValue="">
-              <option value="" disabled>
-                Choose 1 to 5
-              </option>
-              {[5, 4, 3, 2, 1].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Comment (optional)
-            <textarea name="comment" maxLength={1000} rows={3} />
-          </label>
-          <button disabled={busy}>Send rating</button>
-        </form>
+        // Closed until asked for, so it does not compete with rating a job well done.
+        <details className="card">
+          <summary>Not fixed? Reopen this case</summary>
+          <form className="mt-4" onSubmit={send("dispute")}>
+            <label>
+              Say what is still wrong. A case can be reopened once.
+              <textarea name="reason" required minLength={3} maxLength={1000} rows={3} />
+            </label>
+            <button disabled={busy}>Dispute the resolution</button>
+          </form>
+        </details>
       )}
     </>
+  );
+}
+
+function RatingForm(props: { busy: boolean; onSubmit: (e: FormEvent<HTMLFormElement>) => void }) {
+  const [rating, setRating] = useState(0);
+  return (
+    <form className="card" onSubmit={props.onSubmit}>
+      <h2>How did we do?</h2>
+      <fieldset className="mb-4">
+        <legend className="sr-only">Rating</legend>
+        <div className="flex gap-1">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <label key={n} className="!mb-0 cursor-pointer rounded-md p-1 hover:bg-sunken has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
+              <input type="radio" name="rating" value={n} required className="sr-only" onChange={() => setRating(n)} />
+              <Star aria-hidden="true" className={`h-7 w-7 ${n <= rating ? "fill-accent text-accent" : "text-line-strong"}`} />
+              <span className="sr-only">{n} of 5</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label>
+        Comment (optional)
+        <textarea name="comment" maxLength={1000} rows={3} />
+      </label>
+      <button disabled={props.busy}>Send rating</button>
+    </form>
+  );
+}
+
+const NEXT_STEP = {
+  open: "It is with the department. You get a notification when work starts.",
+  in_progress: "Someone is working on it.",
+  pending_approval: "An officer is checking the answer before it is sent to you.",
+  resolved: "Read the resolution below.",
+};
+
+/** Where the case stands, for the person who reported it. */
+function Progress({ found }: { found: CitizenCase }) {
+  const question = found.type === "question";
+  const steps = ["Received", question ? "Answer being prepared" : "Work in progress", question ? "Answered" : "Resolved"];
+  const at = { open: 0, in_progress: 1, pending_approval: 1, resolved: 2 }[found.status];
+  const done = (index: number) => index < at || found.status === "resolved";
+  return (
+    <section aria-label="Progress" className="card mb-4">
+      <ol className="flex">
+        {steps.map((name, index) => (
+          <li key={name} aria-current={index === at ? "step" : undefined} className="flex-1 text-center">
+            <span className="flex items-center">
+              <span className={`h-0.5 flex-1 ${index === 0 ? "invisible" : ""} ${index <= at ? "bg-accent" : "bg-line"}`} />
+              <span
+                className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-semibold ${
+                  done(index)
+                    ? "border-accent bg-accent text-on-accent"
+                    : index === at
+                      ? "border-accent text-accent"
+                      : "border-line-strong text-muted"
+                }`}
+              >
+                {done(index) ? <Check className="h-4 w-4" /> : index + 1}
+              </span>
+              <span className={`h-0.5 flex-1 ${index === steps.length - 1 ? "invisible" : ""} ${index < at ? "bg-accent" : "bg-line"}`} />
+            </span>
+            <span className={`mt-2 block text-xs ${index === at ? "font-semibold" : "text-muted"}`}>
+              {name}
+              {done(index) && <span className="sr-only"> (done)</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="!mb-0 !mt-4 border-t border-line pt-3 text-muted">{NEXT_STEP[found.status]}</p>
+    </section>
   );
 }
 
@@ -371,7 +449,7 @@ function Header({ found }: { found: CitizenCase | StaffCase }) {
   const staff = "reports" in found ? found : null;
   return (
     <PageHeader
-      title={found.tracking_id}
+      title={<TrackingId value={found.tracking_id} />}
       about={`${found.type === "question" ? "Question" : "Problem"} · ${departmentLabel(found.department)} · ${found.ward}`}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -379,6 +457,24 @@ function Header({ found }: { found: CitizenCase | StaffCase }) {
         <StatusBadge status={found.status} />
       </div>
     </PageHeader>
+  );
+}
+
+function TrackingId({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <span className="flex items-center gap-2">
+      <span className="font-mono">{value}</span>
+      <button
+        type="button"
+        aria-label={copied ? "Copied" : "Copy tracking number"}
+        title="Copy tracking number"
+        className="border-0 bg-transparent !px-2"
+        onClick={() => navigator.clipboard.writeText(value).then(() => setCopied(true))}
+      >
+        {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4 text-muted" />}
+      </button>
+    </span>
   );
 }
 

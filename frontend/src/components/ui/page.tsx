@@ -1,3 +1,4 @@
+import { Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** The title row every screen starts with. */
@@ -24,6 +25,12 @@ export function Loading({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl border border-dashed border-line-strong px-4 py-10 text-center text-muted">{children}</p>;
+export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="my-4 flex flex-col items-center gap-3 rounded-xl border border-dashed border-line-strong px-4 py-10 text-center">
+      <Inbox aria-hidden="true" className="h-6 w-6 text-muted" />
+      <p className="!my-0 text-muted">{children}</p>
+      {action}
+    </div>
+  );
 }

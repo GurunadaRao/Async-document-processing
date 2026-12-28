@@ -80,7 +80,7 @@ The system font stack: nothing to download, and the security policy loads nothin
 ## 5. Space and shape
 
 Multiples of 4px. Cards: 20px padding, 12px radius. Controls: at least 36px high, 8px radius.
-Badges are pills. Borders separate; there are no shadows.
+Badges are pills. Borders separate; panels carry only the smallest shadow (`shadow-xs`).
 
 Widths: reading and forms 672px, lists 896px, a case 1152px (two columns from 1024px).
 
@@ -89,8 +89,10 @@ Widths: reading and forms 672px, lists 896px, a case 1152px (two columns from 10
 - **Buttons.** Accent: finishes the task (Submit, Resolve, Send answer). Neutral: everything else,
   including priority and reassign (`.quiet`). Red outline: only the confirming step of a removal.
 - **Forms.** Label above the field. Errors next to the field, `role="alert"`. A busy button is disabled.
-- **Lists.** One card per item: name and state first, two lines of text, then meta. The whole card
-  opens a case.
+- **Lists.** One panel of rows divided by lines. A case row leads with what was said, then the
+  number, place and age; state on the right. The whole row opens the case.
+- **Choices.** A few options are shown as `.choice` pills (radios or toggle buttons), not a menu.
+- **Progress.** A citizen's case shows three steps: received, in progress, resolved.
 - **Every list** has a loading skeleton, an empty message and an error message.
 - **Motion.** The sidebar only; the skeleton pulse respects reduced motion.
 
@@ -100,9 +102,9 @@ Widths: reading and forms 672px, lists 896px, a case 1152px (two columns from 10
 |:--|:--|
 | Sign in, code | split: what the service does, then one sign-in; one column below 1024px |
 | Shell | sidebar that opens on hover or focus; a top bar and menu on phones |
-| Dashboard | primary action, counts (overdue and escalated in red), latest five |
-| Cases, approvals, escalations | header, filter, card list |
-| New case | one card; type and department side by side |
+| Dashboard | citizen: two start cards, count strip, latest five; staff: count strip, latest five |
+| Cases, approvals, escalations | header, status pills, rows |
+| New case | three sections: what, where, photo |
 | Case | left: reports, triage, actions, documents; right: details and history |
 | Documents | upload card; each document with state, text, retire, replace |
 | Officer notes, notifications | card list; unread has a dot and heavier text |
