@@ -154,7 +154,7 @@ class SqlPassageSearch:
             async with self._engine.connect() as conn:
                 found = await conn.execute(
                     text(
-                        "SELECT kind, document_id, filename, page, text FROM ("
+                        "SELECT kind, document_id, filename, page, text, distance FROM ("
                         "SELECT 'document' AS kind, ch.document_id, d.filename, ch.page, "
                         "ch.text, ch.embedding <=> CAST(:query AS vector) AS distance "
                         "FROM chunks ch JOIN documents d ON d.id = ch.document_id "

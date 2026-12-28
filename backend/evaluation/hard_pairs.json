@@ -1,0 +1,34 @@
+{
+ "same": [
+  ["The main line has given way near the clock tower", "Huge fountain of water at clock tower circle, shops getting wet"],
+  ["Nothing from the tap since Monday", "మా వీధిలో సోమవారం నుండి నీళ్ళు రావడం లేదు"],
+  ["Current wire is down beside the ration shop", "Ration shop daggara teega kinda padindi, sparks vastunnayi"],
+  ["The manhole lid is gone at the bus stand entrance", "Someone could fall into the open hole by the bus stand gate, the cover is missing"],
+  ["Two wheeler skidded because of the crater near the petrol bunk", "Very deep pit on the road opposite the petrol bunk"],
+  ["Stinking heap behind the vegetable market, not lifted for days", "Market waste has not been cleared all week and flies are everywhere"],
+  ["Entire stretch from the school to the temple is dark at night", "None of the lamps between temple and school are glowing"],
+  ["Brown water in our taps today", "What is coming from the pipe looks like tea and smells of drain"],
+  ["Gutter water has come into our front room", "Sewage backing up inside the house since last night"],
+  ["The dog near the park bit my son", "A stray at the park gate is biting children"],
+  ["Big tree came down across 3rd cross road", "Cannot drive through 3rd cross, a fallen tree is in the way"],
+  ["Toilet block at the bus station is locked", "Public lavatory near bus station shut, passengers going behind the wall"],
+  ["watr lekage nr post ofis", "There is a leak in the pipe next to the post office"],
+  ["The road sank where they laid the new pipe", "Road surface has collapsed along the recent trench"]
+ ],
+ "different": [
+  ["The main line has burst near the clock tower", "The clock tower tap has no water at all"],
+  ["Street light near the school is not working", "Street light near the school is burning all day"],
+  ["Pothole in front of the post office", "Water logging in front of the post office after rain"],
+  ["The manhole near the bank is open", "The manhole near the bank is overflowing"],
+  ["Garbage not collected from our lane", "Garbage is being burnt in our lane"],
+  ["Electric wire hanging low at the market", "Electric pole leaning at the market"],
+  ["Tap water is dirty", "Tap water pressure is very low"],
+  ["Dead dog on the road near the temple", "Stray dogs attacking people near the temple"],
+  ["Tree branch fallen on the road", "Tree branch touching the electric line"],
+  ["Public toilet has no water", "Our house has no water"],
+  ["Drain cover broken outside house 12", "Water meter broken outside house 12"],
+  ["Road dug up for cable and left open", "Road cave-in next to the old well"],
+  ["Sewage smell from the drain", "Drinking water smells of sewage"],
+  ["Transformer making a loud humming noise", "Power cut since morning in the colony"]
+ ]
+}

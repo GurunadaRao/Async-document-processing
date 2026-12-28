@@ -1,15 +1,18 @@
 """Composition root: the only place adapters are built and handed to services."""
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app import jobs
 from app.adapters.case_repo import SqlCaseStore
+from app.adapters.db import ping
 from app.adapters.document_repo import SqlDocumentStore, SqlPassageSearch
 from app.adapters.embedder import GeminiEmbedder
 from app.adapters.firebase import FirebaseTokenVerifier, check_emulator_setting
@@ -67,7 +70,13 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        running = asyncio.create_task(jobs.run()) if settings.run_jobs_in_api else None
         yield
+        if running:
+            # A claimed item is taken up again when its lease runs out.
+            running.cancel()
+            with suppress(asyncio.CancelledError):
+                await running
         await engine.dispose()
 
     app = FastAPI(
@@ -79,6 +88,7 @@ def create_app(
     )
     app.state.settings = settings
     app.state.clock = clock
+    app.state.ready = lambda: ping(engine)
     storage = storage or object_store(settings)
     app.state.storage = storage
     box = SecretBox(settings.totp_encryption_key) if settings.totp_encryption_key else None

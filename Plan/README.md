@@ -1,6 +1,6 @@
 # Container files for the production plan
 
-The plan is in [../docs/production-plan.md](../docs/production-plan.md). **These files have not been
+The plan is in [../docs/plan.md](../docs/plan.md). **These files have not been
 built or run**: Docker on the development machine is broken.
 
 | File | Contents | Used by the app today |

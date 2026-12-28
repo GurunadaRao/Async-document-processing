@@ -1,11 +1,12 @@
 # API contracts
 
-All routes are under `/v1`, except `GET /healthz`. The browser calls them through Next.js.
+All routes are under `/v1`, except `GET /healthz` (the process runs) and `GET /readyz` (the database
+answers too; `503` if not). Neither needs a token. The browser calls them through Next.js.
 
 ## Conventions
 
 - JSON with `snake_case`; times are ISO 8601 UTC; ids are UUIDs.
-- `Authorization: Bearer <Firebase ID token>` on every route except `/healthz` and `/v1/auth/config`.
+- `Authorization: Bearer <Firebase ID token>` on every route except `/healthz`, `/readyz` and `/v1/auth/config`.
 - Errors: `{"error": {"code": "...", "message": "..."}}`. Messages never include internal detail.
 - Lists: `?limit=20&cursor=...` (limit 1 to 100), returning `{"items": [], "next_cursor": null}`.
   The cursor is opaque.

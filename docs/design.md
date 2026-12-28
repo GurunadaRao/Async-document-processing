@@ -258,9 +258,12 @@ validated against fixed values, and set a spending limit with the provider befor
 
 ### Drafts
 
-The draft step takes the 5 nearest live passages and asks the draft model for
+The draft step takes the 5 nearest live passages, drops any farther than cosine distance 0.42
+(`evaluation/grade.py`). If search found passages but none is near enough, the model chooses
+`search` with other words or `give_up`; code allows one more search, redacts the new words, and
+always drafts from the citizen's own text. Then it asks the draft model for
 `{answerable, answer, sources}` as JSON. `domain/` accepts the reply only if every source is one of
-the passages sent and the answer is 1 to 4000 characters. Otherwise, or when no live passage exists,
+the passages sent and the answer is 1 to 4000 characters. Otherwise, or when no passage is near enough (the model is then not asked),
 there is no draft. It is saved only while the case is unresolved and the claim current, with a
 `drafted` event by `system`. Citations keep a copy of each passage. Approving a question whose draft
 cites a document that is no longer live needs `sources_rechecked: true`, else 409 `stale_draft`; the
@@ -309,6 +312,10 @@ escalation command use the same at-risk function.
 from the previous level, so repeated or overlapping runs are harmless, and records its last
 successful run.
 
+With `RUN_JOBS_IN_API=true` the API process runs the worker and this escalation itself (`app/jobs.py`),
+for a host with no free worker or scheduler. Both stop while such a host sleeps: an escalation then
+happens when the next request wakes it, not on time. A host that stays up should run them apart.
+
 ## 10. Decisions
 
 | Decision | Reason |
@@ -322,6 +329,8 @@ successful run.
 | Triage may lower a priority but not push a deadline later | an automatic change only ever shortens a deadline |
 | A draft needs at least one source among the passages sent, and none outside them | an uncited answer cannot be checked by the officer |
 | A stale draft is approved only with an explicit recheck, whatever text is sent | the server cannot tell an edited draft from a new answer |
+| Drafting drops passages beyond cosine distance 0.42; the officer's passage list is not cut | search always returns the nearest, however far. Measured answers reached 0.40 and unanswerable questions started at 0.31, so only the clearly unrelated is dropped |
+| Triage may search twice, in plain Python: the model chooses between fixed actions and code bounds the loop | a citizen's words often differ from a procedure's; a graph library would add a dependency for one loop |
 | One municipality, no tenant id | smaller first version |
 | PostgreSQL for all records; files in object storage, uploaded with signed addresses (owner) | files do not pass through the app or grow the database. Replaces "PostgreSQL only" |
 | The S3 API, not one provider's SDK | the provider can be chosen or changed by settings |
@@ -357,3 +366,4 @@ successful run.
 | Officers ask for passages with a button; the question is the first report, redacted | no AI call, and no text sent, unless someone wants it |
 | The parser child gets an empty environment and blocked sockets; its memory limit is Linux only | the block is inside Python, not an OS sandbox; a real one needs a container |
 | Light theme by default with a dark switch kept in a cookie; system fonts; colours only as tokens (`frontend/DESIGN.md`) | no flash, nothing downloaded, nothing the security policy blocks |
+| The API may run the worker and escalation itself, off by default | the free host has no worker or scheduler; no new service and no copy of the secrets |

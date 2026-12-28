@@ -1,13 +1,32 @@
 "use client";
 
+import { ArrowRightLeft, CircleCheck, Inbox, RotateCcw, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PushToggle } from "@/components/push-toggle";
 import { Empty, Loading, PageHeader } from "@/components/ui/page";
 import { api } from "@/lib/api";
-import { when } from "@/lib/cases";
-import { NOTICE, type Notice, type NoticePage } from "@/lib/notifications";
+import { ago, when } from "@/lib/cases";
+import { NOTICE, type Kind, type Notice, type NoticePage } from "@/lib/notifications";
 import { useSession } from "@/lib/session";
+
+const ICONS: Record<Kind, LucideIcon> = {
+  submitted: Inbox,
+  started: Wrench,
+  resolved: CircleCheck,
+  disputed: RotateCcw,
+  assigned: ArrowRightLeft,
+  escalated: TriangleAlert,
+};
+
+function Icon({ kind }: { kind: Kind }) {
+  const Shape = ICONS[kind];
+  return (
+    <span aria-hidden="true" className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-sunken">
+      <Shape className={`h-4 w-4 ${kind === "resolved" ? "text-success" : "text-muted"}`} />
+    </span>
+  );
+}
 
 export default function Notifications() {
   const { auth } = useSession();
@@ -43,19 +62,25 @@ export default function Notifications() {
       {loaded.length > 0 && !items.length && <Empty>Nothing yet.</Empty>}
       <ul className="cases">
         {items.map((item) => (
-          <li key={item.id} className="linked flex items-start gap-3">
+          <li key={item.id} className="linked flex items-center gap-3">
             {/* Unread is said in words for screen readers, and by weight and a dot on screen. */}
-            <span className={`mt-2 h-2 w-2 flex-shrink-0 rounded-full ${item.read_at ? "bg-line" : "bg-accent"}`} />
-            <div className="min-w-0">
+            <Icon kind={item.kind} />
+            <div className="min-w-0 flex-1">
               <p className={`!my-0 ${item.read_at ? "text-muted" : "font-semibold"}`}>
                 {!item.read_at && <span className="sr-only">Unread: </span>}
                 {NOTICE[item.kind]}
               </p>
-              <Link href={`/cases/${item.case_id}`} onClick={() => read(item)} className="stretch">
+              <Link href={`/cases/${item.case_id}`} onClick={() => read(item)} className="stretch font-mono text-xs">
                 {item.tracking_id}
               </Link>{" "}
-              <small>· {when(item.created_at)}</small>
+              <small>
+                ·{" "}
+                <time dateTime={item.created_at} title={when(item.created_at)}>
+                  {ago(item.created_at)}
+                </time>
+              </small>
             </div>
+            <span aria-hidden="true" className={`h-2 w-2 flex-shrink-0 rounded-full ${item.read_at ? "" : "bg-accent"}`} />
           </li>
         ))}
       </ul>

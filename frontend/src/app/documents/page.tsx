@@ -1,5 +1,6 @@
 "use client";
 
+import { FileUp } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Retire } from "@/components/retire";
 import { DocumentBadge } from "@/components/ui/badge";
@@ -49,6 +50,7 @@ function Upload(props: { label: string; button: string; replaces?: string; onDon
   const { auth } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [name, setName] = useState("");
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -64,6 +66,7 @@ function Upload(props: { label: string; button: string; replaces?: string; onDon
         body: JSON.stringify({ upload_id, filename: file.name, replaces_id: props.replaces ?? null }),
       });
       form.reset();
+      setName("");
       props.onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -73,9 +76,18 @@ function Upload(props: { label: string; button: string; replaces?: string; onDon
 
   return (
     <form onSubmit={send}>
-      <label>
-        {props.label}
-        <input type="file" name="file" accept=".pdf,.docx" required />
+      <p className="!mt-0 font-medium">{props.label}</p>
+      <label className="choice !mb-3 !flex w-full !border-dashed !py-6">
+        <input
+          type="file"
+          name="file"
+          accept=".pdf,.docx"
+          required
+          className="sr-only"
+          onChange={(e) => setName(e.target.files?.[0]?.name ?? "")}
+        />
+        <FileUp aria-hidden="true" className="h-5 w-5" />
+        {name || "Choose a file"}
       </label>
       {error && <p role="alert">{error}</p>}
       <button disabled={busy}>{busy ? "Uploading…" : props.button}</button>

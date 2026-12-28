@@ -23,7 +23,19 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy app
-      - run: uv run pytest
+      - name: Tests
+        shell: bash # pipefail, so a failing test still fails the step
+        run: uv run pytest -ra 2>&1 | tee pytest.log
+      - name: Publish what failed
+        if: failure()
+        shell: bash
+        run: |
+          [ -f pytest.log ] || exit 0
+          # One note on the run, readable without signing in. The tests use no real secrets.
+          found=$(grep -E '^(FAILED|ERROR|E |INTERNALERROR)|Error:| passed| failed' pytest.log | head -40)
+          [ -n "$found" ] || found=$(tail -n 40 pytest.log)
+          found=$(printf '%s' "$found" | cut -c1-200 | sed 's/%/%25/g')
+          echo "::error title=pytest::${found//$'\n'/%0A}"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: actions/setup-node@v4

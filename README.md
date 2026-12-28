@@ -82,6 +82,9 @@ cd backend
 uv run python -m app.escalate
 ```
 
+A host with no free worker or scheduler can set `RUN_JOBS_IN_API=true` instead: the API then does
+both while it is awake (`docs/design.md` section 9).
+
 Give a role, from `backend/`, to a user who has signed in once:
 
 ```bash

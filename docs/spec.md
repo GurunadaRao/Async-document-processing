@@ -182,7 +182,8 @@ starts when the report was made; its reporter is told, and a question gets a new
   officer approves it.** A draft citing a retired document must be checked again before approval: the officer is warned and
   confirms that they checked the answer against current documents.
 - A question's draft is prepared in the background. Only those who may approve its answer see the
-  draft and the passages it cites. When the documents do not answer the question there is no draft,
+  draft and the passages it cites. When no passage is close to the question, the AI may search once more with other words. If none is
+  close then, or the documents do not answer it, there is no draft,
   and the officer writes the answer.
 
 ### Precedents

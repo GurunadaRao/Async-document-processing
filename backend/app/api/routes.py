@@ -33,6 +33,13 @@ async def healthz() -> Health:
     return Health(status="ok")
 
 
+@router.get("/readyz")
+async def readyz(request: Request) -> Health:
+    """Healthy only if the database answers. `/healthz` says no more than that the process runs."""
+    await request.app.state.ready()
+    return Health(status="ok")
+
+
 @router.get("/v1/auth/config")
 async def auth_config(request: Request) -> AuthConfig:
     """Public values the browser needs to start Firebase."""

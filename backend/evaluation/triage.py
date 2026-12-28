@@ -1,10 +1,12 @@
 """Does the real model sort made-up reports sensibly?
 
-`uv run python -m evaluation.triage` (needs GEMINI_API_KEY). A busy model is waited out.
+`uv run python -m evaluation.triage [cases.json]` (needs GEMINI_API_KEY). A busy model is waited
+out. The harder set is `evaluation/hard_triage.json`.
 """
 
 import asyncio
 import json
+import sys
 from pathlib import Path
 
 from app.adapters.drafter import GeminiDrafter
@@ -17,7 +19,8 @@ WAIT = 20  # seconds
 
 
 async def main() -> None:
-    cases = json.loads(Path(__file__).with_name("triage_cases.json").read_text("utf-8"))
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("triage_cases.json")
+    cases = json.loads(path.read_text("utf-8"))
     cfg = get_settings()
     print("model:", cfg.gemini_draft_model)
     model = GeminiDrafter(cfg.gemini_api_key, model=cfg.gemini_draft_model)
